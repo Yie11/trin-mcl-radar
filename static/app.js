@@ -335,6 +335,13 @@
     if (cross > 0) {
       txt += " 最近一次" + (up ? "上穿" : "下穿") + " 0 轴：" + SEC.dates[cross] + "。";
     }
+    var s5 = 0, n5 = 0;
+    for (var j = Math.max(0, last - 4); j <= last; j++) {
+      var v5 = s.d[j];
+      if (v5 === null || v5 === undefined) continue;
+      s5 += v5; n5++;
+    }
+    if (n5 >= 3) txt += " 近 5 日平均 R " + signed(s5 / n5, 1) + "。";
     return txt;
   }
 
@@ -478,9 +485,24 @@
     return (s.cl[i] / s.cl[i - 1] - 1) * 100;
   }
 
-  function heatRow(s, rank, maxAbs) {
+  function heatKey(s, key, last) {
+    if (key === "f") return s.f[last];
+    if (key === "d5") {
+      var sum = 0, n = 0;
+      for (var i = Math.max(0, last - 4); i <= last; i++) {
+        var v = s.d[i];
+        if (v === null || v === undefined) continue;
+        sum += v; n++;
+      }
+      return n >= 3 ? sum / n : null;
+    }
+    return s.d[last];
+  }
+
+  function heatRow(s, rank, maxAbs, key, last) {
     var last = s.d.length - 1;
-    var rv = s.d[last], fv = s.f[last], chg = heatChg(s);
+    var rv = heatKey(s, key, last), fv = s.f[last], chg = heatChg(s);
+    var rTxt = key === "d5" ? signed(rv, 1) : signed(rv, 2);
     var w = Math.min(100, Math.round(Math.abs(fv || 0) / maxAbs * 100));
     var chgTxt = chg === null ? "" : '<em class="' + (chg >= 0 ? "up" : "dn") + '">' +
       (chg >= 0 ? "+" : "") + chg.toFixed(1) + "%</em>";
@@ -488,7 +510,7 @@
       '<span class="heat-rank">' + rank + "</span>" +
       '<span class="heat-name">' + esc(s.n) + chgTxt + "</span>" +
       '<span class="heat-flow ' + (fv >= 0 ? "up" : "dn") + '">' + (fv >= 0 ? "+" : "") + Number(fv).toFixed(1) + "</span>" +
-      '<span class="heat-r ' + (rv >= 0 ? "up" : "dn") + '">' + signed(rv, 2) + "</span>" +
+      '<span class="heat-r ' + (rv >= 0 ? "up" : "dn") + '">' + rTxt + "</span>" +
       '<i class="heat-bar' + (fv < 0 ? " dn" : "") + '" style="width:' + w + '%"></i>' +
       "</div>";
   }
@@ -497,8 +519,8 @@
     var box = $("sec-heat");
     if (!box || !SEC || !SEC.list || !SEC.list.length) return;
     var last = SEC.dates.length - 1;
-    var key = HEAT_KEY === "f" ? "f" : "d";
-    var arr = SEC.list.map(function (s) { return { s: s, k: s[key][last] }; })
+    var key = HEAT_KEY === "f" ? "f" : (HEAT_KEY === "d5" ? "d5" : "d");
+    var arr = SEC.list.map(function (s) { return { s: s, k: heatKey(s, key, last) }; })
       .filter(function (o) { return o.k !== null && o.k !== undefined; });
     arr.sort(function (a, b) { return b.k - a.k; });
     var maxAbs = 1;
@@ -508,12 +530,12 @@
     });
     var rows = [];
     if (HEAT_ALL) {
-      arr.forEach(function (o, i) { rows.push(heatRow(o.s, i + 1, maxAbs)); });
+      arr.forEach(function (o, i) { rows.push(heatRow(o.s, i + 1, maxAbs, key, last)); });
     } else {
-      arr.slice(0, 10).forEach(function (o, i) { rows.push(heatRow(o.s, i + 1, maxAbs)); });
+      arr.slice(0, 10).forEach(function (o, i) { rows.push(heatRow(o.s, i + 1, maxAbs, key, last)); });
       if (arr.length > 20) {
         rows.push('<div class="heat-sep">…</div>');
-        arr.slice(-10).forEach(function (o, i) { rows.push(heatRow(o.s, arr.length - 10 + i + 1, maxAbs)); });
+        arr.slice(-10).forEach(function (o, i) { rows.push(heatRow(o.s, arr.length - 10 + i + 1, maxAbs, key, last)); });
       }
     }
     box.innerHTML = rows.join("");
@@ -526,6 +548,8 @@
         b.classList.toggle("on", b.getAttribute("data-k") === HEAT_KEY);
       });
     }
+    var rhead = $("heat-rhead");
+    if (rhead) rhead.textContent = key === "d5" ? "5日均R" : "R";
   }
 
   function renderSector() {
