@@ -443,3 +443,13 @@ td.dn { color: #35d07f; }
 /* 资金分层 */
 .flow .chart-head { flex-wrap: wrap; row-gap: 4px; }
 .flow-asof { font-size: 10px; color: var(--muted); }
+
+.seats { margin: 4px 0 2px; }
+.seats .chart-head h2 { font-size: 15px; }
+.seats .chart-card { margin-top: 10px; }
+.seats .chart { height: 210px; }
+.seats .v.up { color: #ff5c6c; }
+.seats .v.dn { color: #3ecf8e; }
+
+.seats .pcr-kpi .s { white-space: nowrap; font-size: 11px; }
+.seats .pcr-kpi .v { font-size: 19px; letter-spacing: -.3px; }

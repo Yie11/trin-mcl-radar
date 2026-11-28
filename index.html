@@ -183,6 +183,23 @@
       </div>
     </section>
 
+
+<section class="seats" id="seats-box">
+  <div class="chart-head">
+    <h2>席位持仓 · 前 20 会员</h2>
+    <span class="sub" id="seats-asof"></span>
+  </div>
+  <div class="pcr-row">
+    <div class="pcr-kpi"><div class="k">IF 净多单</div><div class="v" id="seats-if">--</div><div class="s" id="seats-if5">5 日 --</div></div>
+    <div class="pcr-kpi"><div class="k">四品种合计</div><div class="v" id="seats-all">--</div><div class="s" id="seats-all5">5 日 --</div></div>
+    <div class="pcr-kpi"><div class="k">净多单占比</div><div class="v" id="seats-ratio">--</div><div class="s">IF · 前 20 持仓</div></div>
+  </div>
+  <p class="pcr-hint">净多单 = Σ前 20 会员持买单量 − Σ持卖单量（按品种把全部合约加总，单位手）。为负是常态：机构持有股票多头时会在期货上开空对冲。<b>看变化和背离</b>，别把“净空单增”直接当看空。</p>
+  <div class="chart-card">
+    <div class="chart-title">IF 净多单 <em>柱=手（负=净空），线=沪深300</em></div>
+    <div class="chart" id="chart-seats"></div>
+  </div>
+</section>
     <!-- 明细 -->
     <section class="card">
       <div class="tbl-head">

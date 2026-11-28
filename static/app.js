@@ -911,6 +911,108 @@
     s.onerror = function () { flowLoading = false; };
     document.body.appendChild(s);
   }
+
+  /* ---------- 席位持仓（中金所前20会员） ---------- */
+  var SEATS = window.SEATS_DATA || null;
+
+  function seatFmt(v, sign) {
+    if (v == null || !isFinite(v)) return "--";
+    var s = (sign && v > 0 ? "+" : "") + Math.round(v).toLocaleString("en-US");
+    return s + " 手";
+  }
+
+  function seatDiff(arr, n) {
+    var tail = (arr || []).filter(function (x) { return x != null; });
+    if (tail.length < n + 1) return null;
+    return tail[tail.length - 1] - tail[tail.length - 1 - n];
+  }
+
+  function seatAll() {
+    if (!SEATS) return [];
+    var out = [];
+    for (var i = 0; i < SEATS.dates.length; i++) {
+      var v = 0, ok = false;
+      ["IF", "IH", "IC", "IM"].forEach(function (p) {
+        var x = (SEATS[p] || [])[i];
+        if (x != null) { v += x; ok = true; }
+      });
+      out.push(ok ? v : null);
+    }
+    return out;
+  }
+
+  function renderSeats() {
+    if (!SEATS || !document.getElementById("seats-if")) return;
+    var d = SEATS.dates || [];
+    var ifa = SEATS.IF || [];
+    var all = seatAll();
+    var n = d.length;
+    var last = n - 1;
+    var asof = document.getElementById("seats-asof");
+    if (asof) asof.textContent = "截至 " + d[last].slice(4, 6) + "-" + d[last].slice(6) + " · " + n + " 个交易日";
+
+    var vIF = ifa[last];
+    var el = document.getElementById("seats-if");
+    el.textContent = seatFmt(vIF, true);
+    el.className = "v " + (vIF >= 0 ? "up" : "dn");
+    var d5 = seatDiff(ifa, 5);
+    var e5 = document.getElementById("seats-if5");
+    e5.textContent = "5 日 " + (d5 == null ? "--" : seatFmt(d5, true));
+
+    var vAll = all[last];
+    var ea = document.getElementById("seats-all");
+    ea.textContent = seatFmt(vAll, true);
+    ea.className = "v " + (vAll >= 0 ? "up" : "dn");
+    var a5 = seatDiff(all, 5);
+    document.getElementById("seats-all5").textContent = "5 日 " + (a5 == null ? "--" : seatFmt(a5, true));
+
+    var L = (SEATS.IFL || [])[last], S = (SEATS.IFS || [])[last];
+    var ratio = (L != null && S != null && (L + S) > 0) ? (100 * (L - S) / (L + S)) : null;
+    var er = document.getElementById("seats-ratio");
+    er.textContent = ratio == null ? "--" : (ratio > 0 ? "+" : "") + ratio.toFixed(2) + "%";
+    er.className = "v " + (ratio >= 0 ? "up" : "dn");
+
+    drawSeats(ifa, SEATS.hs300 || [], d);
+  }
+
+  function drawSeats(net, hs, dates) {
+    var el = document.getElementById("chart-seats");
+    if (!el || !window.echarts) return;
+    var ch = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "canvas" });
+    var lab = dates.map(function (x) { return x.slice(4, 6) + "-" + x.slice(6); });
+    ch.setOption({
+      backgroundColor: "transparent",
+      grid: { left: 46, right: 52, top: 18, bottom: 26 },
+      tooltip: { trigger: "axis", backgroundColor: "rgba(15,20,28,.95)", borderColor: "rgba(255,255,255,.12)", textStyle: { color: "#dfe6f0", fontSize: 11 } },
+      xAxis: { type: "category", data: lab, axisLine: { lineStyle: { color: "rgba(255,255,255,.15)" } }, axisLabel: { color: "#8b96a6", fontSize: 10, interval: Math.max(0, Math.floor(lab.length / 6) - 1) } },
+      yAxis: [
+        { type: "value", name: "", axisLabel: { color: "#8b96a6", fontSize: 10 }, splitLine: { lineStyle: { color: "rgba(255,255,255,.06)" } } },
+        { type: "value", scale: true, axisLabel: { color: "#8b96a6", fontSize: 10 }, splitLine: { show: false } }
+      ],
+      series: [
+        {
+          name: "IF 净多单", type: "bar", barMaxWidth: 8, color: "#5b8cff",
+          itemStyle: { color: function (p) { return p.value >= 0 ? "#ff4d5e" : "#39c28a"; } },
+          data: net
+        },
+        { name: "沪深300", type: "line", yAxisIndex: 1, symbol: "none", smooth: true, lineStyle: { width: 1.4, color: "#e8b44a" }, data: hs }
+      ]
+    }, true);
+  }
+
+  function initSeats() {
+    if (!document.body || !document.getElementById("seats-box")) return;
+    if (!window.SEATS_DATA) {
+      var s = document.createElement("script");
+      s.src = "data/seats.js?v=1";
+      s.onload = function () { SEATS = window.SEATS_DATA; renderSeats(); };
+      document.body.appendChild(s);
+    } else {
+      SEATS = window.SEATS_DATA;
+      renderSeats();
+    }
+  }
+
   function drawAll() {
     if (!DATA || !DATA.days || !DATA.days.length) return;
     var all = DATA.days;
@@ -920,6 +1022,7 @@
     drawMcl(slice);
     if (SEC) renderSector();
     if (PCR) renderPCR();
+    if (SEATS) renderSeats();
     if (FLOW) renderFlow();
   }
 
@@ -988,6 +1091,7 @@
     setTimeout(drawAll, 60);
     setTimeout(initSectors, 500);
     setTimeout(initPCR, 700);
+    setTimeout(initSeats, 800);
     setTimeout(initFlow, 900);
   }
 

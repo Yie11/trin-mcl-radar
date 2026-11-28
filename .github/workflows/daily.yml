@@ -41,6 +41,9 @@ jobs:
       - name: 更新资金分层
         run: python scripts/build_flow.py
 
+      - name: 更新席位持仓
+        run: python scripts/build_seats.py --days 90
+
       - name: 提交
         run: |
           git config user.name "breadth-bot"
