@@ -1,4 +1,4 @@
-# -*- coding: utf-8 -*-
+﻿# -*- coding: utf-8 -*-
 """把当天结果推送到手机微信（PushPlus 或 Server酱）。
 
 用法：
@@ -161,12 +161,36 @@ def compose():
 
 def post(url, body, headers):
     req = urllib.request.Request(url, data=body, headers=headers, method="POST")
-    with urllib.request.urlopen(req, timeout=20) as r:
-        return r.read().decode("utf-8", "replace")
+    try:
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return r.read().decode("utf-8", "replace")
+    except urllib.error.HTTPError as e:  # 4xx/5xx 也把 body 读出来，方便看服务端原因
+        try:
+            return e.read().decode("utf-8", "replace")
+        except Exception:  # noqa: BLE001
+            raise e
+
+
+def _json_or_text(raw):
+    try:
+        return json.loads(raw)
+    except Exception:  # noqa: BLE001
+        return {"code": -1, "msg": raw[:200].strip(), "errmsg": raw[:200].strip()}
 
 
 def send(token, title, content):
     token = token.strip()
+    if token.startswith("http"):
+        # 企业微信群机器人：直接把 webhook 地址当 token
+        payload = {"msgtype": "markdown",
+                   "markdown": {"content": "**%s**\n%s" % (title, content)}}
+        raw = post(token, json.dumps(payload, ensure_ascii=False).encode("utf-8"), {
+            "Content-Type": "application/json; charset=utf-8",
+            "User-Agent": UA,
+        })
+        j = _json_or_text(raw)
+        ok = j.get("errcode") == 0
+        return ok, "%s %s" % (j.get("errcode"), j.get("errmsg", ""))
     if token.upper().startswith("SCT"):
         url = "https://sctapi.ftqq.com/%s.send" % token
         body = urllib.parse.urlencode({"title": title, "desp": content}).encode("utf-8")
@@ -174,7 +198,7 @@ def send(token, title, content):
             "Content-Type": "application/x-www-form-urlencoded; charset=utf-8",
             "User-Agent": UA,
         })
-        j = json.loads(raw)
+        j = _json_or_text(raw)
         ok = j.get("code") == 0
         return ok, "%s %s" % (j.get("code"), j.get("message", ""))
     url = "https://www.pushplus.plus/send"
@@ -183,7 +207,7 @@ def send(token, title, content):
         "Content-Type": "application/json; charset=utf-8",
         "User-Agent": UA,
     })
-    j = json.loads(raw)
+    j = _json_or_text(raw)
     ok = j.get("code") == 200
     return ok, "%s %s" % (j.get("code"), j.get("msg", ""))
 

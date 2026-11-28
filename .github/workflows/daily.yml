@@ -1,22 +1,27 @@
-name: 每日更新宽度数据
+name: 每日更新数据
 
 on:
   schedule:
-    # UTC 07:30 = 北京时间 15:30，收盘后
+    # UTC 07:30 = 北京时间 15:30，A股收盘后
     - cron: "30 7 * * 1-5"
   workflow_dispatch:
     inputs:
       mode:
-        description: "daily=只抓当天快照；build=全量回补历史（慢，5-10分钟）"
+        description: "daily=只抓当天快照；build=全量回补历史（慢，10 分钟）"
         required: false
         default: "daily"
 
 permissions:
   contents: write
 
+concurrency:
+  group: daily-update
+  cancel-in-progress: false
+
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -24,7 +29,9 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: 更新数据
+      # 每一步都 continue-on-error：某个接口抽风时，其它数据照常提交
+      - name: 宽度 TRIN / MCL
+        continue-on-error: true
         run: |
           if [ "${{ github.event.inputs.mode }}" = "build" ]; then
             python scripts/build_history.py --days 260 --workers 12
@@ -32,19 +39,40 @@ jobs:
             python scripts/daily_update.py
           fi
 
-      - name: 更新板块资金流
+      - name: 板块资金流
+        continue-on-error: true
         run: python scripts/build_sectors.py --days 90 --workers 12
 
-      - name: 更新期权 PCR
+      - name: 期权 PCR
+        continue-on-error: true
         run: python scripts/build_pcr.py
 
-      - name: 更新资金分层
+      - name: 资金分层
+        continue-on-error: true
         run: python scripts/build_flow.py
 
-      - name: 更新席位持仓
+      - name: 席位持仓
+        continue-on-error: true
         run: python scripts/build_seats.py --days 90
 
+      - name: 期货基差
+        continue-on-error: true
+        run: python scripts/build_basis.py --days 90
+
+      - name: 提交数据
+        run: |
+          git config user.name "breadth-bot"
+          git config user.email "breadth-bot@users.noreply.github.com"
+          git add data/
+          if git diff --cached --quiet; then
+            echo "数据没有变化，跳过提交"
+          else
+            git commit -m "data: $(TZ=Asia/Shanghai date +%Y-%m-%d) 更新"
+            git push
+          fi
+
       - name: 推送到微信
+        continue-on-error: true
         env:
           PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
           PAGE_URL: ${{ vars.PAGE_URL }}
@@ -54,14 +82,3 @@ jobs:
           else
             echo "未配置 PUSH_TOKEN 仓库密钥，跳过推送"
           fi
-
-      - name: 更新期货基差
-        run: python scripts/build_basis.py --days 90
-
-      - name: 提交
-        run: |
-          git config user.name "breadth-bot"
-          git config user.email "breadth-bot@users.noreply.github.com"
-          git add data/
-          git diff --quiet && git diff --staged --quiet || git commit -m "data: $(date -u +%Y-%m-%d) 更新"
-          git push

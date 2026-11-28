@@ -11,3 +11,8 @@ __pycache__/
 .DS_Store
 
 data/basiscache/
+
+# 推送 token，千万别提交
+.push_token
+push.log
+update_all.log
