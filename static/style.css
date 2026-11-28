@@ -398,7 +398,7 @@ td.dn { color: #35d07f; }
 .heat-tabs button.on { color: #fff; border-color: rgba(77, 141, 255, .55); background: rgba(77, 141, 255, .16); }
 .heat-hint { font-size: 10px; color: #6f7b8b; line-height: 1.5; margin: 0 0 6px; }
 .heat-cols, .heat-row {
-  display: grid; grid-template-columns: 20px 1fr 66px 46px;
+  display: grid; grid-template-columns: 20px 1fr 84px 46px;
   gap: 6px; align-items: center;
 }
 .heat-cols { font-size: 10px; color: #6f7b8b; padding: 0 4px 4px; }
