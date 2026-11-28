@@ -6,3 +6,5 @@ __pycache__/
 .DS_Store
 _scratch/
 data/seccache/
+
+data/pcrcache/

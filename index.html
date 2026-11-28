@@ -143,6 +143,26 @@
       </div>
     </section>
 
+    <!-- 期权情绪 -->
+    <section class="pcr" id="pcr-box">
+      <div class="chart-head">
+        <h2>期权情绪 PCR</h2>
+        <span class="pcr-asof" id="pcr-asof"></span>
+      </div>
+      <div class="card pcr-card">
+        <div class="pcr-row">
+          <div class="pcr-kpi"><span>成交量 PCR</span><b id="pcr-vol">–</b><i id="pcr-vol5">5 日均 –</i></div>
+          <div class="pcr-kpi"><span>持仓量 PCR</span><b id="pcr-oi">–</b><i id="pcr-oi5">5 日均 –</i></div>
+          <div class="pcr-kpi"><span>20 日 z-score</span><b id="pcr-z">–</b><i id="pcr-zt">–</i></div>
+        </div>
+        <div class="pcr-hint">PCR = 认沽成交量 ÷ 认购成交量（持仓量同理）。先把沪市各标的的认沽、认购<strong>分别加总再相除</strong>，不是各品种 PCR 取平均。&gt; 100 表示看跌期权占比更高；z ≥ 2 视为情绪突变。</div>
+      </div>
+      <div class="card chart-card">
+        <div class="chart-title">PCR 与沪深300 <em>PCR 右轴，100 = 多空均衡</em></div>
+        <div id="chart-pcr" class="chart"></div>
+      </div>
+    </section>
+
     <!-- 明细 -->
     <section class="card">
       <div class="tbl-head">

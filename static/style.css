@@ -424,3 +424,18 @@ td.dn { color: #35d07f; }
   width: 100%; margin-top: 6px; background: none; border: 0; border-top: 1px solid var(--line);
   color: #7d8b9d; font-size: 11px; padding: 8px 0 2px;
 }
+
+/* 期权 PCR */
+.pcr .chart-head { flex-wrap: wrap; row-gap: 4px; }
+.pcr-asof { font-size: 10px; color: var(--muted); }
+.pcr-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.pcr-kpi {
+  flex: 1 1 88px; min-width: 0;
+  background: var(--card2); border: 1px solid var(--line); border-radius: 12px;
+  padding: 9px 10px; display: flex; flex-direction: column; gap: 2px;
+}
+.pcr-kpi span { font-size: 10px; color: var(--muted); }
+.pcr-kpi b { font-size: 20px; line-height: 1.15; color: var(--txt); font-weight: 600; }
+.pcr-kpi i { font-style: normal; font-size: 10px; color: var(--muted); }
+.pcr-hint { margin-top: 9px; font-size: 11px; line-height: 1.65; color: #8d99a8; }
+.pcr-hint strong { color: #d7e0eb; }

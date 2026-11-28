@@ -669,6 +669,133 @@
   }
 
 
+  /* ===== 期权 PCR ===== */
+  var PCR = window.PCR_DATA || null;
+  var pcrLoading = false;
+
+  function pcrRat(put, call) {
+    var out = [];
+    for (var i = 0; i < put.length; i++) {
+      out.push(call[i] ? put[i] / call[i] * 100 : null);
+    }
+    return out;
+  }
+
+  function pcrAvg(arr, n) {
+    var s = arr.slice(Math.max(0, arr.length - n)).filter(function (v) { return v != null; });
+    if (!s.length) return null;
+    var t = 0;
+    for (var i = 0; i < s.length; i++) t += s[i];
+    return t / s.length;
+  }
+
+  function pcrZsc(arr) {
+    if (arr.length < 6) return null;
+    var m = 0, v = 0, i;
+    for (i = 0; i < arr.length; i++) m += arr[i];
+    m /= arr.length;
+    for (i = 0; i < arr.length; i++) v += (arr[i] - m) * (arr[i] - m);
+    v /= arr.length;
+    if (!v) return null;
+    return (arr[arr.length - 1] - m) / Math.sqrt(v);
+  }
+
+  function renderPCR() {
+    if (!PCR || !PCR.dates || !PCR.dates.length) return;
+    var vol = pcrRat(PCR.mkt.pv, PCR.mkt.cv);
+    var oi = pcrRat(PCR.mkt.po, PCR.mkt.co);
+    var n = PCR.dates.length - 1;
+    var v5 = pcrAvg(vol, 5), o5 = pcrAvg(oi, 5);
+    $('pcr-vol').textContent = vol[n] == null ? '–' : vol[n].toFixed(1);
+    $('pcr-vol5').textContent = '5 日均 ' + (v5 == null ? '–' : v5.toFixed(1));
+    $('pcr-oi').textContent = oi[n] == null ? '–' : oi[n].toFixed(1);
+    $('pcr-oi5').textContent = '5 日均 ' + (o5 == null ? '–' : o5.toFixed(1));
+    var z = pcrZsc(vol.slice(Math.max(0, vol.length - 20)).filter(function (v) { return v != null; }));
+    $('pcr-z').textContent = z == null ? '–' : (z > 0 ? '+' : '') + z.toFixed(2);
+    $('pcr-z').style.color = z != null && Math.abs(z) >= 2 ? C.yellow : '';
+    $('pcr-zt').textContent = z == null ? '样本不足' : (Math.abs(z) >= 2 ? '情绪突变' : '正常区间');
+    $('pcr-asof').textContent = '截至 ' + PCR.meta.asOf.slice(5) + ' · ' + PCR.und.length + ' 标的 · ' + PCR.dates.length + ' 日';
+    drawPCR(vol, oi);
+  }
+
+  function drawPCR(vol, oi) {
+    var c = charts['chart-pcr'] || mkChart('chart-pcr');
+    if (!c) return;
+    var off = Math.max(0, PCR.dates.length - RANGE);
+    var dates = PCR.dates.slice(off);
+    var vs = vol.slice(off).map(function (v) { return v == null ? null : +v.toFixed(1); });
+    var os = oi.slice(off).map(function (v) { return v == null ? null : +v.toFixed(1); });
+    var px = PCR.hs300.slice(off);
+    c.setOption({
+      grid: { left: 40, right: 40, top: 26, bottom: 24 },
+      legend: {
+        data: ['沪深300', '成交量PCR', '持仓量PCR'],
+        top: 0, itemWidth: 12, itemHeight: 8,
+        textStyle: { color: C.txt, fontSize: 9 }
+      },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: 'rgba(18,24,32,.96)',
+        borderColor: '#2a3542',
+        textStyle: { color: '#e8eef6', fontSize: 11 },
+        formatter: function (ps) {
+          var i = ps[0].dataIndex;
+          return dates[i] + '<br/>沪深300 <b>' + (px[i] == null ? '--' : px[i].toFixed(2)) + '</b><br/>' +
+            '成交量PCR <b>' + (vs[i] == null ? '--' : vs[i]) + '</b><br/>' +
+            '持仓量PCR <b>' + (os[i] == null ? '--' : os[i]) + '</b>';
+        }
+      },
+      xAxis: axisCat(dates),
+      yAxis: [
+        {
+          type: 'value', scale: true,
+          axisLabel: { color: C.txt, fontSize: 9 },
+          splitLine: { lineStyle: { color: C.split } }
+        },
+        {
+          type: 'value', scale: true,
+          axisLabel: { color: C.txt, fontSize: 9 },
+          splitLine: { show: false }
+        }
+      ],
+      series: [
+        {
+          name: '沪深300', type: 'line', yAxisIndex: 0, data: px,
+          symbol: 'none', smooth: true, lineStyle: { width: 1.2, color: '#6b7789' }
+        },
+        {
+          name: '成交量PCR', type: 'line', yAxisIndex: 1, data: vs,
+          symbol: 'none', lineStyle: { width: 1.7, color: C.red },
+          markLine: {
+            silent: true, symbol: 'none',
+            data: [{ yAxis: 100, lineStyle: { color: '#4a5568', type: 'dashed', width: 1 }, label: { show: false } }]
+          }
+        },
+        {
+          name: '持仓量PCR', type: 'line', yAxisIndex: 1, data: os,
+          symbol: 'none', lineStyle: { width: 1.2, color: C.blue, type: 'dashed' }
+        }
+      ]
+    });
+  }
+
+  function initPCR() {
+    if (!document.body || pcrLoading) return;
+    if (PCR) { renderPCR(); return; }
+    pcrLoading = true;
+    var s = document.createElement('script');
+    s.src = 'data/pcr.js?v=1';
+    s.async = true;
+    s.onload = function () {
+      PCR = window.PCR_DATA || null;
+      pcrLoading = false;
+      if (!PCR) return;
+      renderPCR();
+    };
+    s.onerror = function () { pcrLoading = false; };
+    document.body.appendChild(s);
+  }
+
   function drawAll() {
     if (!DATA || !DATA.days || !DATA.days.length) return;
     var all = DATA.days;
@@ -677,6 +804,7 @@
     drawTrin(slice);
     drawMcl(slice);
     if (SEC) renderSector();
+    if (PCR) renderPCR();
   }
 
   /* ---------------- 表格 ---------------- */
@@ -743,6 +871,7 @@
     bindSectors();
     setTimeout(drawAll, 60);
     setTimeout(initSectors, 500);
+    setTimeout(initPCR, 700);
   }
 
   if (document.readyState === "loading") {
