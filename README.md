@@ -26,6 +26,19 @@ EMA 用 `alpha = 2/(n+1)`，与通达信 / 同花顺的 `EMA()` 相同。
 
 数据：东方财富公开行情，样本为沪深京 A 股（含 ST，剔除停牌），收盘后更新。
 
+### 板块资金流（页面下方副图）
+
+选一个板块（共 496 个行业 / 概念板块），看它和**大盘**的对比：
+
+- **板块 vs 上证**：板块指数与上证指数以区间起点 = 100 归一化，看相对强弱
+- **相对资金强度 R**：`R = 板块主力净占比(%) − 大盘主力净占比(%)`
+  - R 上穿 0 轴 = 资金相对转强：哪怕大盘在净流出，只要这个板块流入更强，R 照样上穿
+  - 柱状图是板块当日主力净流入（亿元），红=流入、绿=流出；右轴是 R
+- 大盘口径 = 沪市（1.000001）+ 深市（0.399106）主力净流入 ÷ 成交额
+
+数据来自东方财富板块资金流接口，由 `scripts/build_sectors.py` 生成 `data/sectors.js`
+（默认最近 90 个交易日，缓存放在 `data/seccache/`，不入库）。
+
 ---
 
 ## 2. 三种用法
@@ -71,9 +84,11 @@ trin-mcl-radar/
 ├─ static/app.js           渲染 + ECharts 图表
 ├─ vendor/echarts.min.js   图表库（本地，不依赖 CDN）
 ├─ data/history.js         页面数据（自动生成）
+├─ data/sectors.js         板块资金流数据（自动生成）
 ├─ data/breadth.csv        每日涨跌家数原始表（自动生成）
 ├─ scripts/core.py         抓取 + 汇总 + 指标计算
 ├─ scripts/build_history.py  全量回补历史（慢）
+├─ scripts/build_sectors.py  板块资金流（约 10 秒）
 ├─ scripts/daily_update.py   每日快照更新（快，约 5 秒）
 ├─ scripts/serve.py          本地服务器 + 刷新接口
 └─ .github/workflows/daily.yml  定时任务
