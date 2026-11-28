@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1">
+<meta name="theme-color" content="#0b1017">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="宽度雷达">
+<meta name="format-detection" content="telephone=no">
+<title>A股宽度雷达 · TRIN / MCL</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="static/style.css">
+</head>
+<body>
+<div class="app">
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">◉</span>
+      <div>
+        <h1>A股宽度雷达</h1>
+        <p id="subline">加载中…</p>
+      </div>
+    </div>
+    <button id="refresh" class="refresh" title="刷新">⟳</button>
+  </header>
+
+  <main id="main">
+
+    <!-- 顶部两张大卡 -->
+    <section class="hero">
+      <div class="hero-card" id="trin-card">
+        <div class="hc-head"><span>TRIN 阿姆氏指数</span><em id="trin-delta" class="delta"></em></div>
+        <div class="hc-value" id="trin-value">--</div>
+        <div class="hc-tag" id="trin-tag">--</div>
+        <div class="scale" id="trin-scale">
+          <div class="scale-track">
+            <i class="seg seg-a"></i><i class="seg seg-b"></i><i class="seg seg-c"></i>
+            <b class="needle" id="trin-needle"></b>
+          </div>
+          <div class="scale-labels"><span>0.6 偏多</span><span>1.0</span><span>1.4+ 偏空</span></div>
+        </div>
+      </div>
+
+      <div class="hero-card" id="mcl-card">
+        <div class="hc-head"><span>MCL 麦克连摆</span><em id="mcl-delta" class="delta"></em></div>
+        <div class="hc-value" id="mcl-value">--</div>
+        <div class="hc-tag" id="mcl-tag">--</div>
+        <div class="mini-rows">
+          <div><span>EMA19</span><b id="ema19">--</b></div>
+          <div><span>EMA39</span><b id="ema39">--</b></div>
+          <div><span>MMA</span><b id="mma">--</b></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 四宫格 -->
+    <section class="grid4">
+      <div class="stat"><span>红盘率</span><b id="red-rate">--</b><i>上涨占比</i></div>
+      <div class="stat"><span>上涨 / 下跌</span><b id="updown">--</b><i id="adv-line">ADV --</i></div>
+      <div class="stat"><span>涨停 / 跌停</span><b id="limit">--</b><i id="limit-line">差值 --</i></div>
+      <div class="stat"><span>成交额</span><b id="amount">--</b><i>两市合计</i></div>
+    </section>
+
+    <!-- 天平 -->
+    <section class="card balance">
+      <div class="blk">
+        <div class="blk-head"><span>多方金额占比</span><b id="amt-share">--</b></div>
+        <div class="bar"><i id="amt-share-bar" class="bar-fill red"></i></div>
+      </div>
+      <div class="blk">
+        <div class="blk-head"><span>家数天平 · 家数比 <em id="num-ratio">--</em></span><b id="num-side">--</b></div>
+        <div class="bar"><i id="num-bar" class="bar-fill red"></i></div>
+        <div class="blk-foot"><span id="num-up">--</span><span id="num-down">--</span></div>
+      </div>
+      <div class="blk">
+        <div class="blk-head"><span>金额天平 · 金额比 <em id="amt-ratio">--</em></span><b id="amt-side">--</b></div>
+        <div class="bar"><i id="amt-bar" class="bar-fill red"></i></div>
+        <div class="blk-foot"><span id="amt-up">--</span><span id="amt-down">--</span></div>
+      </div>
+    </section>
+
+    <!-- 图表区 -->
+    <section class="charts">
+      <div class="chart-head">
+        <h2>走势</h2>
+        <div class="tabs" id="range-tabs">
+          <button data-n="20">20日</button>
+          <button data-n="40" class="on">40日</button>
+          <button data-n="90">90日</button>
+          <button data-n="180">全部</button>
+        </div>
+      </div>
+      <div class="card chart-card">
+        <div class="chart-title">评分 / 红盘率 <em>柱</em> · TRIN <em class="ln">线</em></div>
+        <div id="chart-main" class="chart"></div>
+      </div>
+      <div class="card chart-card">
+        <div class="chart-title">TRIN 柱状图 <em>1.0 为多空分界</em></div>
+        <div id="chart-trin" class="chart"></div>
+      </div>
+      <div class="card chart-card">
+        <div class="chart-title">MCL 麦克连摆 <em>柱</em> · MMA <em class="ln">线</em></div>
+        <div id="chart-mcl" class="chart"></div>
+      </div>
+    </section>
+
+    <!-- 明细 -->
+    <section class="card">
+      <div class="tbl-head">
+        <h2>最近 12 个交易日</h2>
+        <button class="link" id="toggle-tbl">展开</button>
+      </div>
+      <div class="tbl-wrap" id="tbl-wrap" hidden>
+        <table id="tbl">
+          <thead><tr><th>日期</th><th>涨/跌</th><th>红盘率</th><th>TRIN</th><th>MCL</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 说明 -->
+    <section class="card about">
+      <h2>指标说明</h2>
+      <p><b>TRIN</b>（阿姆氏指数）=（上涨家数 ÷ 下跌家数）÷（上涨股成交额 ÷ 下跌股成交额）。&lt;0.8 偏多，0.8–1.2 中性，&gt;1.2 偏空。</p>
+      <p><b>ADV</b> = 上涨家数 − 下跌家数；<b>MCL</b> = EMA19(ADV) − EMA39(ADV)；<b>MMA</b> = EMA10(MCL)，为 MCL 的慢线。</p>
+      <p><b>红盘率</b> = 上涨家数 ÷（上涨 + 下跌）。涨停/跌停为按板块涨跌幅限制推算的近似值。</p>
+      <p class="muted">数据：东方财富公开行情 · 样本：沪深京A股（含ST，剔除停牌）· 仅供个人研究，不构成投资建议。</p>
+      <p class="muted" id="meta-line"></p>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<script src="vendor/echarts.min.js"></script>
+<script src="data/history.js"></script>
+<script src="static/app.js"></script>
+</body>
+</html>
