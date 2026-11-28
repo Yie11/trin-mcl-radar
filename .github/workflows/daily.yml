@@ -75,7 +75,7 @@ jobs:
         continue-on-error: true
         env:
           PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
-          PAGE_URL: ${{ vars.PAGE_URL }}
+          PAGE_URL: ${{ vars.PAGE_URL || 'https://yie11.github.io/trin-mcl-radar/' }}
         run: |
           if [ -n "$PUSH_TOKEN" ]; then
             python scripts/push.py
