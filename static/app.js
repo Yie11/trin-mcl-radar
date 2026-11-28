@@ -874,12 +874,12 @@
       },
       series: [
         {
-          name: '大资金', type: 'bar', barMaxWidth: 7, barGap: '-10%',
+          name: '大资金', type: 'bar', barMaxWidth: 7, barGap: '-10%', color: C.red,
           data: big.slice(off),
           itemStyle: { color: function (p) { return p.value >= 0 ? C.red : C.green; } }
         },
         {
-          name: '散户', type: 'bar', barMaxWidth: 7,
+          name: '散户', type: 'bar', barMaxWidth: 7, color: 'rgba(255,77,94,.45)',
           data: retail.slice(off),
           itemStyle: { color: function (p) { return p.value >= 0 ? 'rgba(255,77,94,.42)' : 'rgba(34,197,94,.42)'; } }
         },
