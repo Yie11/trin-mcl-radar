@@ -1119,7 +1119,7 @@
     var S = window.SECTOR_DATA || null;
     if (S && S.list && S.list.length) {
       var pos = 0, tot = 0;
-      S.list.forEach(function (x) { if (x.f != null) { tot++; if (Number(x.f) > 0) pos++; } });
+      S.list.forEach(function (x) { if (x.last != null) { tot++; if (Number(x.last) > 0) pos++; } });
       if (tot) {
         var share = pos / tot * 100;
         out.push({ n: "板块广度", v: Math.round(share) + "% 净流入", dir: share >= 60 ? 1 : (share <= 40 ? -1 : 0), w: 2,
