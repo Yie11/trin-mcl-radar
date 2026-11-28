@@ -386,3 +386,41 @@ td.dn { color: #35d07f; }
 .chip.on { color: #fff; border-color: rgba(77, 141, 255, .6); background: rgba(77, 141, 255, .18); }
 .sec-brief { margin-top: 9px; font-size: 11px; line-height: 1.65; color: #8d99a8; }
 .sec-brief b { color: #d7e0eb; }
+/* ---------- 板块热力榜 ---------- */
+.sec-heat { padding: 10px; margin-bottom: 10px; }
+.heat-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
+.heat-title { font-size: 12px; font-weight: 600; color: #dfe7f1; }
+.heat-tabs { display: inline-flex; gap: 4px; }
+.heat-tabs button {
+  background: #10161f; border: 1px solid var(--line); color: var(--muted);
+  font-size: 10px; padding: 3px 8px; border-radius: 999px;
+}
+.heat-tabs button.on { color: #fff; border-color: rgba(77, 141, 255, .55); background: rgba(77, 141, 255, .16); }
+.heat-hint { font-size: 10px; color: #6f7b8b; line-height: 1.5; margin: 0 0 6px; }
+.heat-cols, .heat-row {
+  display: grid; grid-template-columns: 20px 1fr 66px 46px;
+  gap: 6px; align-items: center;
+}
+.heat-cols { font-size: 10px; color: #6f7b8b; padding: 0 4px 4px; }
+.heat-cols span:nth-child(3), .heat-cols span:nth-child(4) { text-align: right; }
+.heat-list { max-height: none; }
+.heat-list.all { max-height: 430px; overflow-y: auto; }
+.heat-row {
+  position: relative; padding: 6px 4px 8px; border-radius: 6px;
+  cursor: pointer; font-size: 11px; color: #c3cdda;
+}
+.heat-row:hover { background: rgba(255, 255, 255, .04); }
+.heat-row.on { background: rgba(77, 141, 255, .14); }
+.heat-rank { font-size: 10px; color: #6f7b8b; }
+.heat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heat-name em { font-style: normal; font-size: 10px; margin-left: 4px; }
+.heat-name em.up, .heat-flow.up, .heat-r.up { color: #ff6b6b; }
+.heat-name em.dn, .heat-flow.dn, .heat-r.dn { color: #35c48a; }
+.heat-flow, .heat-r { text-align: right; font-variant-numeric: tabular-nums; }
+.heat-bar { position: absolute; left: 4px; bottom: 2px; height: 2px; background: rgba(255, 80, 80, .4); border-radius: 2px; }
+.heat-bar.dn { background: rgba(53, 196, 138, .4); }
+.heat-sep { text-align: center; color: #4d5866; font-size: 10px; padding: 2px 0; }
+.heat-more {
+  width: 100%; margin-top: 6px; background: none; border: 0; border-top: 1px solid var(--line);
+  color: #7d8b9d; font-size: 11px; padding: 8px 0 2px;
+}

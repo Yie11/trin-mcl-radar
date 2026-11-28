@@ -467,6 +467,67 @@
     }, true);
   }
 
+  /* ---------- 板块热力榜 ---------- */
+  var HEAT_KEY = "f";
+  var HEAT_ALL = false;
+
+  function heatChg(s) {
+    var i = s.cl.length - 1;
+    while (i > 0 && (s.cl[i] === null || s.cl[i - 1] === null)) i--;
+    if (i <= 0) return null;
+    return (s.cl[i] / s.cl[i - 1] - 1) * 100;
+  }
+
+  function heatRow(s, rank, maxAbs) {
+    var last = s.d.length - 1;
+    var rv = s.d[last], fv = s.f[last], chg = heatChg(s);
+    var w = Math.min(100, Math.round(Math.abs(fv || 0) / maxAbs * 100));
+    var chgTxt = chg === null ? "" : '<em class="' + (chg >= 0 ? "up" : "dn") + '">' +
+      (chg >= 0 ? "+" : "") + chg.toFixed(1) + "%</em>";
+    return '<div class="heat-row' + (s.c === SEC_CODE ? " on" : "") + '" data-code="' + s.c + '">' +
+      '<span class="heat-rank">' + rank + "</span>" +
+      '<span class="heat-name">' + esc(s.n) + chgTxt + "</span>" +
+      '<span class="heat-flow ' + (fv >= 0 ? "up" : "dn") + '">' + (fv >= 0 ? "+" : "") + Number(fv).toFixed(1) + "</span>" +
+      '<span class="heat-r ' + (rv >= 0 ? "up" : "dn") + '">' + signed(rv, 2) + "</span>" +
+      '<i class="heat-bar' + (fv < 0 ? " dn" : "") + '" style="width:' + w + '%"></i>' +
+      "</div>";
+  }
+
+  function renderHeat() {
+    var box = $("sec-heat");
+    if (!box || !SEC || !SEC.list || !SEC.list.length) return;
+    var last = SEC.dates.length - 1;
+    var key = HEAT_KEY === "f" ? "f" : "d";
+    var arr = SEC.list.map(function (s) { return { s: s, k: s[key][last] }; })
+      .filter(function (o) { return o.k !== null && o.k !== undefined; });
+    arr.sort(function (a, b) { return b.k - a.k; });
+    var maxAbs = 1;
+    SEC.list.forEach(function (s) {
+      var v = Math.abs(s.f[last] || 0);
+      if (v > maxAbs) maxAbs = v;
+    });
+    var rows = [];
+    if (HEAT_ALL) {
+      arr.forEach(function (o, i) { rows.push(heatRow(o.s, i + 1, maxAbs)); });
+    } else {
+      arr.slice(0, 10).forEach(function (o, i) { rows.push(heatRow(o.s, i + 1, maxAbs)); });
+      if (arr.length > 20) {
+        rows.push('<div class="heat-sep">…</div>');
+        arr.slice(-10).forEach(function (o, i) { rows.push(heatRow(o.s, arr.length - 10 + i + 1, maxAbs)); });
+      }
+    }
+    box.innerHTML = rows.join("");
+    box.classList.toggle("all", HEAT_ALL);
+    var more = $("sec-heat-more");
+    if (more) more.textContent = HEAT_ALL ? "收起" : "展开全部 " + arr.length + " 个板块";
+    var tabs = $("sec-heat-tabs");
+    if (tabs) {
+      Array.prototype.forEach.call(tabs.children, function (b) {
+        b.classList.toggle("on", b.getAttribute("data-k") === HEAT_KEY);
+      });
+    }
+  }
+
   function renderSector() {
     if (!SEC || !SEC.list || !SEC.list.length) return;
     var off = Math.max(0, SEC.dates.length - RANGE);
@@ -479,6 +540,7 @@
     $("sec-asof").textContent = "截至 " + SEC.meta.asOf.slice(5) + " · " + SEC.list.length + " 板块 · " + SEC.dates.length + " 日";
     var sel = $("sector-select");
     if (sel && sel.value !== s.c) sel.value = s.c;
+    renderHeat();
   }
 
   function fillSectorSelect() {
@@ -548,7 +610,36 @@
         renderSector();
       });
     }
+    var heat = $("sec-heat");
+    if (heat) {
+      heat.addEventListener("click", function (e) {
+        var row = e.target.closest(".heat-row");
+        if (!row) return;
+        SEC_CODE = row.getAttribute("data-code");
+        var s2 = $("sector-select");
+        if (s2) s2.value = SEC_CODE;
+        var q = $("sec-quick");
+        if (q) Array.prototype.forEach.call(q.children, function (b) {
+          b.classList.toggle("on", b.getAttribute("data-code") === SEC_CODE);
+        });
+        renderSector();
+        var cmp = $("chart-sec-cmp");
+        if (cmp && cmp.scrollIntoView) cmp.scrollIntoView({ behavior: "smooth", block: "center" });
+      });
+    }
+    var heatTabs = $("sec-heat-tabs");
+    if (heatTabs) {
+      heatTabs.addEventListener("click", function (e) {
+        var b = e.target.closest("button");
+        if (!b) return;
+        HEAT_KEY = b.getAttribute("data-k");
+        renderHeat();
+      });
+    }
+    var heatMore = $("sec-heat-more");
+    if (heatMore) heatMore.addEventListener("click", function () { HEAT_ALL = !HEAT_ALL; renderHeat(); });
   }
+
 
   function drawAll() {
     if (!DATA || !DATA.days || !DATA.days.length) return;
