@@ -5,6 +5,14 @@
 
 ![图标](icon.png)
 
+手机端效果（左 390px / 右 430px）：
+
+![手机端](screenshots/mobile.png)
+
+下半部分（PCR / 资金分层 / 席位持仓）：
+
+![下半部分](screenshots/sections.png)
+
 ---
 
 ## 1. 它算什么
@@ -40,6 +48,26 @@ EMA 用 `alpha = 2/(n+1)`，与通达信 / 同花顺的 `EMA()` 相同。
 数据来自东方财富板块资金流接口，由 `scripts/build_sectors.py` 生成 `data/sectors.js`
 （默认最近 90 个交易日，缓存放在 `data/seccache/`，不入库）。
 
+### 期权情绪 PCR
+
+- **成交量 PCR / 持仓量 PCR**：认沽 ÷ 认购，100 = 多空均衡，>100 看跌期权更活跃
+- **20 日 z-score**：PCR 相对近 20 日的偏离程度，|z| ≥ 2 视为情绪突变
+- 口径：沪市各标的的认沽、认购**分别加总后再相除**，不是各品种 PCR 取平均
+- `scripts/build_pcr.py` → `data/pcr.js`（90 个交易日，缓存 `data/pcrcache/`）
+
+### 资金分层（大资金 vs 散户）
+
+- 大资金 = 超大单 + 大单，散户 = 中单 + 小单，沪深两市相加
+- 四档净流入**恒为镜像**（每笔成交一买一卖，加总为 0），所以这张图看的是
+  **方向与持续性**（黄线 = 大资金 5 日均），不是两侧同时扩张
+- `scripts/build_flow.py` → `data/flow.js`
+
+### 席位持仓（股指期货前 20 会员）
+
+- 净多单 = Σ前 20 会员持买单量 − Σ持卖单量（IF / IH / IC / IM 分开，单位：手）
+- 为负是常态：机构持股票多头时会在期货开空对冲，**看变化和背离**，别把「净空单增加」直接当看空
+- `scripts/build_seats.py` → `data/seats.js`（90 个交易日，缓存 `data/seatcache/`）
+
 ---
 
 ## 2. 三种用法
@@ -74,6 +102,44 @@ python scripts/serve.py             # 启动，默认 8080 端口
 `data/history.js` 已经是完整数据，把整个目录双击 `index.html` 也能打开
 （没有刷新按钮的联网功能，其余都正常）。
 
+### 方式 D：每天一条命令 + 推送到微信
+
+本地把更新和推送串起来（推荐配合 Windows「任务计划程序」在每个交易日 15:35 跑一次）：
+
+```bash
+python scripts/update_all.py --push
+```
+
+`update_all.py` 会依次更新宽度 / 板块资金流 / 期权 PCR / 资金分层 / 席位持仓，
+最后调用 `push.py` 把当天结论发到微信。
+
+**推送怎么配（PushPlus，2 分钟）**：
+
+1. 微信里搜公众号「pushplus 推送加」→ 关注 → 菜单「发送消息」→ 拿到一串 token；
+2. 把 token 写进项目根目录的 `.push_token` 文件（一行，已加进 .gitignore），
+   或者设置环境变量 `PUSH_TOKEN`：
+   ```powershell
+   setx PUSH_TOKEN "你的token"     # Windows，之后新开的终端生效
+   ```
+3. 先试试：`python scripts/push.py --test`，微信收到消息就通了；
+   `python scripts/push.py --dry-run` 可以先看文案不发送。
+
+> 也支持 **Server酱**：token 以 `SCT` 开头就自动走 `sctapi.ftqq.com`。
+> 想改推送内容，只改 `scripts/push.py` 里的 `compose()` 一个函数。
+
+**不想每周手动跑？** 用 Windows 任务计划程序，每个交易日 15:35 自动更新 + 推送：
+
+```powershell
+schtasks /create /tn "宽度雷达" /tr "python -u \"E:\天科大\24183107 考逸\trin-mcl-radar\scripts\update_all.py\" --push" /sc weekly /d MON,TUE,WED,THU,FRI /st 15:35
+```
+
+（要删掉就 `schtasks /delete /tn "宽度雷达" /f`。注意电脑得在那个时间开着。）
+
+**部署到 GitHub Pages 时**，推送不用本机跑：在仓库
+`Settings → Secrets and variables → Actions` 里加一个 `PUSH_TOKEN` 密钥
+（可选再加一个变量 `PAGE_URL` = 你的页面地址），每个交易日的 Actions
+跑完数据后就会自动推送；没配就自动跳过。
+
 ---
 
 ## 3. 目录结构
@@ -86,10 +152,16 @@ trin-mcl-radar/
 ├─ vendor/echarts.min.js   图表库（本地，不依赖 CDN）
 ├─ data/history.js         页面数据（自动生成）
 ├─ data/sectors.js         板块资金流数据（自动生成）
+├─ data/pcr.js             期权 PCR 数据（自动生成）
+├─ data/flow.js            资金分层数据（自动生成）
+├─ data/seats.js           席位持仓数据（自动生成）
 ├─ data/breadth.csv        每日涨跌家数原始表（自动生成）
 ├─ scripts/core.py         抓取 + 汇总 + 指标计算
 ├─ scripts/build_history.py  全量回补历史（慢）
 ├─ scripts/build_sectors.py  板块资金流（约 10 秒）
+├─ scripts/build_pcr.py      期权 PCR（约 1 分钟）
+├─ scripts/build_flow.py     资金分层（约 20 秒）
+├─ scripts/build_seats.py    席位持仓（约 3 分钟）
 ├─ scripts/daily_update.py   每日快照更新（快，约 5 秒）
 ├─ scripts/serve.py          本地服务器 + 刷新接口
 └─ .github/workflows/daily.yml  定时任务

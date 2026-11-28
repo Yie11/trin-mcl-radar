@@ -200,6 +200,23 @@
     <div class="chart" id="chart-seats"></div>
   </div>
 </section>
+
+<section class="basis" id="basis-box">
+  <div class="chart-head">
+    <h2>期货基差 · 期限结构</h2>
+    <span class="sub" id="basis-asof"></span>
+  </div>
+  <div class="pcr-row">
+    <div class="pcr-kpi"><div class="k">近月年化基差</div><div class="v" id="basis-near">--</div><div class="s" id="basis-nearc">--</div></div>
+    <div class="pcr-kpi"><div class="k">远月年化基差</div><div class="v" id="basis-far">--</div><div class="s" id="basis-farc">--</div></div>
+    <div class="pcr-kpi"><div class="k">近远价差</div><div class="v" id="basis-spread">--</div><div class="s">远月 − 近月（点）</div></div>
+  </div>
+  <p class="pcr-hint">年化基差率 =（期货 − 沪深300）/ 沪深300 × 365 / 剩余天数。<b>贴水（负）</b>是 A 股常态——机构买保险的成本；<b>升水</b>说明多头情绪更强。近月升水、远月贴水 = 短期亢奋、长期仍在对冲。</p>
+  <div class="chart-card">
+    <div class="chart-title">年化基差率 <em>% · 0 轴以上=升水</em></div>
+    <div class="chart" id="chart-basis"></div>
+  </div>
+</section>
     <!-- 明细 -->
     <section class="card">
       <div class="tbl-head">

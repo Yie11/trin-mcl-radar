@@ -1,12 +1,13 @@
-# 本地缓存与日志
+# 本地缓存与日志（不入库）
 data/kcache/
+data/seccache/
+data/pcrcache/
+data/seatcache/
 build.log
+serve.log
+_scratch/
 __pycache__/
 *.pyc
 .DS_Store
-_scratch/
-data/seccache/
 
-data/pcrcache/
-
-data/seatcache/
+data/basiscache/

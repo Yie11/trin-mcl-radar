@@ -979,7 +979,7 @@
     var el = document.getElementById("chart-seats");
     if (!el || !window.echarts) return;
     var ch = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "canvas" });
-    var lab = dates.map(function (x) { return x.slice(4, 6) + "-" + x.slice(6); });
+    var lab = dates.map(function (x) { x = String(x).replace(/-/g, ""); return x.slice(4, 6) + "-" + x.slice(6); });
     ch.setOption({
       backgroundColor: "transparent",
       grid: { left: 46, right: 52, top: 18, bottom: 26 },
@@ -1013,6 +1013,81 @@
     }
   }
 
+
+  /* ---------- 期货基差 / 期限结构 ---------- */
+  var BASIS = window.BASIS_DATA || null;
+
+  function basisPct(v) {
+    if (v == null || !isFinite(v)) return "--";
+    return (v > 0 ? "+" : "") + v.toFixed(2) + "%";
+  }
+
+  function basisNum(v) {
+    if (v == null || !isFinite(v)) return "--";
+    return (v > 0 ? "+" : "") + v.toFixed(2);
+  }
+
+  function renderBasis() {
+    if (!BASIS || !document.getElementById("basis-near")) return;
+    var d = BASIS.dates || [];
+    var n = d.length;
+    var i = n - 1;
+    var asof = document.getElementById("basis-asof");
+    if (asof) { var dz = String(d[i]).replace(/-/g, ""); asof.textContent = "截至 " + dz.slice(4, 6) + "-" + dz.slice(6) + " · " + n + " 个交易日"; }
+
+    var nr = BASIS.near_r[i], fr = BASIS.far_r[i];
+    var en = document.getElementById("basis-near");
+    en.textContent = basisPct(nr);
+    en.className = "v " + (nr >= 0 ? "up" : "dn");
+    document.getElementById("basis-nearc").textContent = BASIS.near_c[i] || "--";
+
+    var ef = document.getElementById("basis-far");
+    ef.textContent = basisPct(fr);
+    ef.className = "v " + (fr >= 0 ? "up" : "dn");
+    document.getElementById("basis-farc").textContent = BASIS.far_c[i] || "--";
+
+    var nb = BASIS.near_b[i], fb = BASIS.far_b[i];
+    var sp = (nb != null && fb != null) ? (fb - nb) : null;
+    var es = document.getElementById("basis-spread");
+    es.textContent = basisNum(sp);
+    es.className = "v " + (sp >= 0 ? "up" : "dn");
+
+    drawBasis(BASIS.near_r, BASIS.far_r, d);
+  }
+
+  function drawBasis(near, far, dates) {
+    var el = document.getElementById("chart-basis");
+    if (!el || !window.echarts) return;
+    var ch = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "canvas" });
+    var lab = dates.map(function (x) { return x.slice(4, 6) + "-" + x.slice(6); });
+    ch.setOption({
+      backgroundColor: "transparent",
+      grid: { left: 42, right: 16, top: 18, bottom: 26 },
+      legend: { right: 0, top: 0, itemWidth: 10, itemHeight: 8, textStyle: { color: "#9aa5b5", fontSize: 10 }, data: ["近月", "远月"] },
+      tooltip: { trigger: "axis", backgroundColor: "rgba(15,20,28,.95)", borderColor: "rgba(255,255,255,.12)", textStyle: { color: "#dfe6f0", fontSize: 11 }, valueFormatter: function (v) { return v == null ? "--" : v.toFixed(2) + "%"; } },
+      xAxis: { type: "category", data: lab, axisLine: { lineStyle: { color: "rgba(255,255,255,.15)" } }, axisLabel: { color: "#8b96a6", fontSize: 10, interval: Math.max(0, Math.floor(lab.length / 6) - 1) } },
+      yAxis: { type: "value", axisLabel: { color: "#8b96a6", fontSize: 10, formatter: "{value}%" }, splitLine: { lineStyle: { color: "rgba(255,255,255,.06)" } } },
+      series: [
+        { name: "近月", type: "line", symbol: "none", smooth: true, data: near, lineStyle: { width: 1.6, color: "#5b8cff" },
+          markLine: { silent: true, symbol: "none", label: { show: false }, lineStyle: { color: "rgba(255,255,255,.25)", type: "dashed" }, data: [{ yAxis: 0 }] } },
+        { name: "远月", type: "line", symbol: "none", smooth: true, data: far, lineStyle: { width: 1.6, color: "#e8b44a" } }
+      ]
+    }, true);
+  }
+
+  function initBasis() {
+    if (!document.body || !document.getElementById("basis-box")) return;
+    if (!window.BASIS_DATA) {
+      var s = document.createElement("script");
+      s.src = "data/basis.js?v=1";
+      s.onload = function () { BASIS = window.BASIS_DATA; renderBasis(); };
+      document.body.appendChild(s);
+    } else {
+      BASIS = window.BASIS_DATA;
+      renderBasis();
+    }
+  }
+
   function drawAll() {
     if (!DATA || !DATA.days || !DATA.days.length) return;
     var all = DATA.days;
@@ -1023,6 +1098,7 @@
     if (SEC) renderSector();
     if (PCR) renderPCR();
     if (SEATS) renderSeats();
+    if (BASIS) renderBasis();
     if (FLOW) renderFlow();
   }
 
@@ -1092,6 +1168,7 @@
     setTimeout(initSectors, 500);
     setTimeout(initPCR, 700);
     setTimeout(initSeats, 800);
+    setTimeout(initBasis, 900);
     setTimeout(initFlow, 900);
   }
 

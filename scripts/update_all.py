@@ -1,0 +1,80 @@
+# -*- coding: utf-8 -*-
+"""一条命令跑完当天全部更新（本地定时任务用这个）。
+
+    python scripts/update_all.py             # 更新全部数据
+    python scripts/update_all.py --push      # 更新完再推送到微信（需 PUSH_TOKEN）
+    python scripts/update_all.py --skip-seats  # 跳过最慢的席位持仓（约 3 分钟）
+
+顺序：宽度(TRIN/MCL) -> 板块资金流 -> 期权 PCR -> 资金分层 -> 席位持仓
+单个步骤失败不会中断后面的步骤，最后汇总。
+"""
+import argparse
+import os
+import subprocess
+import sys
+import time
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PY = sys.executable
+
+STEPS = [
+    ("宽度 TRIN/MCL", ["scripts/daily_update.py"], 300),
+    ("板块资金流", ["scripts/build_sectors.py", "--days", "90", "--workers", "10"], 600),
+    ("期权 PCR", ["scripts/build_pcr.py"], 600),
+    ("资金分层", ["scripts/build_flow.py"], 300),
+    ("席位持仓", ["scripts/build_seats.py", "--days", "90"], 900),
+]
+
+
+def run(args, timeout):
+    env = dict(os.environ)
+    env.setdefault("PYTHONIOENCODING", "utf-8")
+    t0 = time.time()
+    p = subprocess.run([PY] + args, cwd=ROOT, env=env, timeout=timeout,
+                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    out = p.stdout.decode("utf-8", "replace").strip().splitlines()
+    tail = out[-1] if out else ""
+    return p.returncode, time.time() - t0, tail
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--push", action="store_true", help="更新完推送到微信")
+    ap.add_argument("--skip-seats", action="store_true")
+    args = ap.parse_args()
+
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+    except Exception:  # noqa: BLE001
+        pass
+
+    results = []
+    for name, argv, timeout in STEPS:
+        if args.skip_seats and argv[0].endswith("build_seats.py"):
+            continue
+        print("==> %s ..." % name, flush=True)
+        try:
+            code, sec, tail = run(argv, timeout)
+        except subprocess.TimeoutExpired:
+            code, sec, tail = -1, timeout, "超时"
+        ok = code == 0
+        print("    %s  %.1fs  %s" % ("OK" if ok else "FAIL", sec, tail), flush=True)
+        results.append((name, ok, tail))
+
+    bad = [r for r in results if not r[1]]
+    print("\n完成：%d 步成功，%d 步失败" % (len(results) - len(bad), len(bad)))
+    for name, _, tail in bad:
+        print("  失败 %s：%s" % (name, tail))
+
+    if args.push and not bad:
+        print("\n==> 推送到微信 ...", flush=True)
+        p = subprocess.run([PY, os.path.join(ROOT, "scripts", "push.py")], cwd=ROOT)
+        if p.returncode != 0:
+            print("    推送失败（检查 PUSH_TOKEN）")
+
+    if bad:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

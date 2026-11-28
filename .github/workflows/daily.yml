@@ -44,6 +44,20 @@ jobs:
       - name: 更新席位持仓
         run: python scripts/build_seats.py --days 90
 
+      - name: 推送到微信
+        env:
+          PUSH_TOKEN: ${{ secrets.PUSH_TOKEN }}
+          PAGE_URL: ${{ vars.PAGE_URL }}
+        run: |
+          if [ -n "$PUSH_TOKEN" ]; then
+            python scripts/push.py
+          else
+            echo "未配置 PUSH_TOKEN 仓库密钥，跳过推送"
+          fi
+
+      - name: 更新期货基差
+        run: python scripts/build_basis.py --days 90
+
       - name: 提交
         run: |
           git config user.name "breadth-bot"

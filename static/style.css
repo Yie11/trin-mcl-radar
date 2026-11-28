@@ -453,3 +453,9 @@ td.dn { color: #35d07f; }
 
 .seats .pcr-kpi .s { white-space: nowrap; font-size: 11px; }
 .seats .pcr-kpi .v { font-size: 19px; letter-spacing: -.3px; }
+
+.basis { margin: 4px 0 2px; }
+.basis .chart-card { margin-top: 10px; }
+.basis .chart { height: 200px; }
+.basis .v.up { color: #ff5c6c; }
+.basis .v.dn { color: #3ecf8e; }
