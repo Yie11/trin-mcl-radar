@@ -480,3 +480,7 @@ td.dn { color: #35d07f; }
 .reson-row .rd.dn { color: #ff5c6c; }
 .reson-row .rd.mid { color: #9aa5b5; }
 .reson-row .rt { grid-area: t; color: #6b7789; font-size: 10px; }
+
+.rates { margin: 6px 0 2px; }
+.rates .chart { height: 200px; }
+.rates .v.dn { color: #ff5c6c; }

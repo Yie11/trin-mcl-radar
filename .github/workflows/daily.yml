@@ -1,4 +1,4 @@
-name: 每日更新数据
+﻿name: 每日更新数据
 
 on:
   schedule:
@@ -58,6 +58,8 @@ jobs:
       - name: 期货基差
         continue-on-error: true
         run: python scripts/build_basis.py --days 90
+      - name: 更新资金价格
+        run: python scripts/build_rates.py
 
       - name: 提交数据
         run: |

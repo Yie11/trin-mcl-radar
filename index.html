@@ -235,6 +235,23 @@
   </div>
   <div class="reson-list" id="reson-list"></div>
 </section>
+
+<section class="rates" id="rates-box">
+  <div class="chart-head">
+    <h2>资金价格 · 利率</h2>
+    <span class="sub" id="rates-asof"></span>
+  </div>
+  <div class="pcr-row">
+    <div class="pcr-kpi"><div class="k">GC007（7 天回购）</div><div class="v" id="rates-gc7">--</div><div class="s" id="rates-gc7s">5 日均 --</div></div>
+    <div class="pcr-kpi"><div class="k">期限利差 7D−1D</div><div class="v" id="rates-sp">--</div><div class="s">负值=短端贵（资金紧）</div></div>
+    <div class="pcr-kpi"><div class="k">Shibor O/N / 3M</div><div class="v" id="rates-sh">--</div><div class="s" id="rates-shd">当日快照</div></div>
+  </div>
+  <p class="pcr-hint">用<b>交易所国债逆回购</b>（GC001/GC007）代表真实成交的资金价格——比 Shibor 报价更贴近市场。月末、季末、缴税期会季节性飙升，别把技术性紧张当趋势。Shibor 仅拿到当日快照（历史接口未开放），作为对照。</p>
+  <div class="chart-card">
+    <div class="chart-title">GC001 / GC007 <em>年化利率（%）</em></div>
+    <div class="chart" id="chart-rates"></div>
+  </div>
+</section>
     <!-- 明细 -->
     <section class="card">
       <div class="tbl-head">

@@ -1215,6 +1215,79 @@
     })();
   }
 
+
+  /* ---------- 资金价格（利率） ---------- */
+  var RATES = window.RATES_DATA || null;
+
+  function rateLast(arr) {
+    for (var i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i];
+    return null;
+  }
+
+  function rateAvg(arr, n) {
+    var v = arr.filter(function (x) { return x != null; }).slice(-n);
+    if (!v.length) return null;
+    return v.reduce(function (a, b) { return a + b; }, 0) / v.length;
+  }
+
+  function renderRates() {
+    if (!RATES || !document.getElementById("rates-gc7")) return;
+    var d = RATES.dates || [];
+    if (!d.length) return;
+    var asof = document.getElementById("rates-asof");
+    if (asof) { var dz = String(d[d.length - 1]).replace(/-/g, ""); asof.textContent = "截至 " + dz.slice(4, 6) + "-" + dz.slice(6) + " · " + d.length + " 个交易日"; }
+
+    var g7 = rateLast(RATES.gc7), g1 = rateLast(RATES.gc1);
+    document.getElementById("rates-gc7").textContent = g7 == null ? "--" : g7.toFixed(2) + "%";
+    var a5 = rateAvg(RATES.gc7, 5);
+    document.getElementById("rates-gc7s").textContent = "5 日均 " + (a5 == null ? "--" : a5.toFixed(2) + "%");
+
+    var sp = (g7 != null && g1 != null) ? (g7 - g1) * 100 : null;
+    var esp = document.getElementById("rates-sp");
+    esp.textContent = sp == null ? "--" : (sp > 0 ? "+" : "") + sp.toFixed(0) + " bp";
+    esp.className = "v " + (sp >= 0 ? "up" : "dn");
+
+    var sh = RATES.shibor || {};
+    var esh = document.getElementById("rates-sh");
+    esh.textContent = (sh.on != null ? sh.on.toFixed(2) : "--") + " / " + (sh.m3 != null ? sh.m3.toFixed(2) : "--");
+    var eshd = document.getElementById("rates-shd");
+    if (eshd && sh.date) eshd.textContent = sh.date + " · 中国货币网";
+
+    drawRates(RATES.gc1 || [], RATES.gc7 || [], d);
+  }
+
+  function drawRates(g1, g7, dates) {
+    var el = document.getElementById("chart-rates");
+    if (!el || !window.echarts) return;
+    var ch = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "canvas" });
+    var lab = dates.map(function (x) { x = String(x).replace(/-/g, ""); return x.slice(4, 6) + "-" + x.slice(6); });
+    ch.setOption({
+      backgroundColor: "transparent",
+      grid: { left: 40, right: 16, top: 18, bottom: 26 },
+      tooltip: { trigger: "axis", backgroundColor: "rgba(15,20,28,.95)", borderColor: "rgba(255,255,255,.12)", textStyle: { color: "#dfe6f0", fontSize: 11 }, valueFormatter: function (v) { return v == null ? "--" : v.toFixed(2) + "%"; } },
+      legend: { top: 0, right: 0, itemWidth: 10, itemHeight: 8, textStyle: { color: "#8b96a6", fontSize: 10 }, data: ["GC001", "GC007"] },
+      xAxis: { type: "category", data: lab, axisLine: { lineStyle: { color: "rgba(255,255,255,.15)" } }, axisLabel: { color: "#8b96a6", fontSize: 10, interval: Math.max(0, Math.floor(lab.length / 6) - 1) } },
+      yAxis: { type: "value", scale: true, axisLabel: { color: "#8b96a6", fontSize: 10, formatter: "{value}%" }, splitLine: { lineStyle: { color: "rgba(255,255,255,.06)" } } },
+      series: [
+        { name: "GC001", type: "line", symbol: "none", smooth: true, lineStyle: { width: 1.2, color: "#5b8cff" }, data: g1 },
+        { name: "GC007", type: "line", symbol: "none", smooth: true, lineStyle: { width: 1.6, color: "#e8b44a" }, data: g7 }
+      ]
+    }, true);
+  }
+
+  function initRates() {
+    if (!document.body || !document.getElementById("rates-box")) return;
+    if (!window.RATES_DATA) {
+      var s = document.createElement("script");
+      s.src = "data/rates.js?v=1";
+      s.onload = function () { RATES = window.RATES_DATA; renderRates(); };
+      document.body.appendChild(s);
+    } else {
+      RATES = window.RATES_DATA;
+      renderRates();
+    }
+  }
+
   function drawAll() {
     if (!DATA || !DATA.days || !DATA.days.length) return;
     var all = DATA.days;
@@ -1227,6 +1300,7 @@
     if (SEATS) renderSeats();
     if (BASIS) renderBasis();
     if (document.getElementById('reson-box')) setTimeout(renderReson, 1200);
+    if (RATES) renderRates();
     if (FLOW) renderFlow();
   }
 
@@ -1298,6 +1372,7 @@
     setTimeout(initSeats, 800);
     setTimeout(initBasis, 900);
     setTimeout(initReson, 1000);
+    setTimeout(initRates, 1100);
     setTimeout(initFlow, 900);
   }
 
