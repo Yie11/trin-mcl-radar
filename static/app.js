@@ -291,6 +291,265 @@
     }, true);
   }
 
+  /* ---------------- 板块资金流（懒加载 data/sectors.js） ---------------- */
+  var SEC = window.SECTOR_DATA || null;
+  var SEC_CODE = null;
+  var secLoading = false;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c];
+    });
+  }
+  function flowText(v, d) {
+    if (v === null || v === undefined || isNaN(v)) return "--";
+    return (Number(v) > 0 ? "+" : "") + Number(v).toFixed(d === undefined ? 1 : d) + " 亿";
+  }
+  function secState(off) {
+    return {
+      off: off,
+      dates: SEC.dates.slice(off),
+      mktC: SEC.mkt.c.slice(off),
+      mktR: SEC.mkt.r.slice(off)
+    };
+  }
+  function secFind(code) {
+    var list = SEC.list;
+    for (var i = 0; i < list.length; i++) if (list[i].c === code) return list[i];
+    return list[0];
+  }
+
+  function secBrief(s) {
+    var last = s.d.length - 1;
+    var rv = s.d[last], fv = s.f[last], pv = s.r[last];
+    var cross = -1, up = false;
+    for (var i = last; i > 0; i--) {
+      var a = s.d[i - 1], b = s.d[i];
+      if (a === null || b === null) continue;
+      if (a < 0 && b >= 0) { cross = i; up = true; break; }
+      if (a >= 0 && b < 0) { cross = i; up = false; break; }
+    }
+    var txt = "<b>" + esc(s.n) + "</b> · 最新 " + SEC.dates[last] + "：板块主力 " + flowText(fv) +
+      "（净占比 " + num(pv, 2) + "%），大盘 " + num(SEC.mkt.r[last], 2) + "%，R " + signed(rv, 2) +
+      " —— 板块资金" + (rv >= 0 ? "强于" : "弱于") + "大盘。";
+    if (cross > 0) {
+      txt += " 最近一次" + (up ? "上穿" : "下穿") + " 0 轴：" + SEC.dates[cross] + "。";
+    }
+    return txt;
+  }
+
+  function drawSecCmp(s, st) {
+    var c = charts["chart-sec-cmp"] || mkChart("chart-sec-cmp");
+    if (!c) return;
+    var cl = s.cl.slice(st.off);
+    var baseS = null, i;
+    for (i = 0; i < cl.length; i++) if (cl[i] !== null) { baseS = cl[i]; break; }
+    var baseM = st.mktC[0];
+    if (!baseS || !baseM) return;
+    var sc = cl.map(function (v) { return v === null ? null : +(100 * v / baseS).toFixed(2); });
+    var mc = st.mktC.map(function (v) { return v === null ? null : +(100 * v / baseM).toFixed(2); });
+
+    c.setOption({
+      grid: baseGrid(),
+      tooltip: {
+        trigger: "axis", backgroundColor: "rgba(18,24,32,.96)", borderColor: "#2a3542",
+        textStyle: { color: "#e8eef6", fontSize: 11 },
+        formatter: function (ps) {
+          var k = ps[0].dataIndex;
+          return st.dates[k] + "<br/>" + esc(s.n) + " <b>" + num(sc[k], 1) + "</b>（" + num(cl[k], 2) + "）<br/>" +
+                 "上证 <b>" + num(mc[k], 1) + "</b>（" + num(st.mktC[k], 2) + "）";
+        }
+      },
+      axisPointer: { lineStyle: { color: "rgba(255,255,255,.18)" } },
+      xAxis: axisCat(st.dates),
+      yAxis: {
+        type: "value", scale: true,
+        splitLine: { lineStyle: { color: C.split } },
+        axisLabel: { color: C.txt, fontSize: 9 }
+      },
+      series: [
+        {
+          name: s.n, type: "line", smooth: false, symbol: "none",
+          lineStyle: { color: C.blue, width: 2 },
+          itemStyle: { color: C.blue },
+          data: sc
+        },
+        {
+          name: "上证指数", type: "line", smooth: false, symbol: "none",
+          lineStyle: { color: "rgba(255,255,255,.38)", width: 1.4, type: "dashed" },
+          itemStyle: { color: "rgba(255,255,255,.38)" },
+          data: mc
+        }
+      ]
+    }, true);
+  }
+
+  function drawSecFlow(s, st) {
+    var c = charts["chart-sec-flow"] || mkChart("chart-sec-flow");
+    if (!c) return;
+    var R = s.d.slice(st.off), F = s.f.slice(st.off);
+    var pts = [], i;
+    for (i = 1; i < R.length; i++) {
+      var a = R[i - 1], b = R[i];
+      if (a === null || b === null) continue;
+      if ((a < 0 && b >= 0) || (a >= 0 && b < 0)) {
+        pts.push({
+          value: [st.dates[i], b],
+          itemStyle: { color: b >= 0 ? C.red : C.green, borderColor: "#0b1017", borderWidth: 1 },
+          label: { show: false }
+        });
+      }
+    }
+    var absMax = 1;
+    F.forEach(function (v) { if (v !== null) absMax = Math.max(absMax, Math.abs(v)); });
+    absMax = Math.ceil(absMax * 1.15);
+
+    c.setOption({
+      grid: baseGrid(),
+      tooltip: {
+        trigger: "axis", backgroundColor: "rgba(18,24,32,.96)", borderColor: "#2a3542",
+        textStyle: { color: "#e8eef6", fontSize: 11 },
+        formatter: function (ps) {
+          var k = ps[0].dataIndex;
+          return st.dates[k] + "<br/>相对强度 R <b>" + signed(R[k], 2) + "</b><br/>" +
+                 "板块净流入 " + flowText(F[k]) + "<br/>" +
+                 "板块净占比 " + num(s.r.slice(st.off)[k], 2) + "% · 大盘 " + num(st.mktR[k], 2) + "%";
+        }
+      },
+      axisPointer: { lineStyle: { color: "rgba(255,255,255,.18)" } },
+      xAxis: axisCat(st.dates),
+      yAxis: [
+        {
+          type: "value", min: -absMax, max: absMax,
+          splitLine: { lineStyle: { color: C.split } },
+          axisLabel: { color: C.txt, fontSize: 9 }
+        },
+        {
+          type: "value", scale: true,
+          splitLine: { show: false },
+          axisLabel: { color: C.txt, fontSize: 9 }
+        }
+      ],
+      series: [
+        {
+          name: "净流入", type: "bar", yAxisIndex: 0, barMaxWidth: 12,
+          data: F.map(function (v) {
+            return {
+              value: v,
+              itemStyle: {
+                color: v === null ? C.gray : (v >= 0 ? C.redSoft : C.greenSoft),
+                borderRadius: v >= 0 ? [3, 3, 0, 0] : [0, 0, 3, 3]
+              }
+            };
+          })
+        },
+        {
+          name: "相对强度 R", type: "line", yAxisIndex: 1, smooth: true, symbol: "none",
+          lineStyle: { color: C.yellow, width: 1.8 },
+          itemStyle: { color: C.yellow },
+          data: R,
+          markLine: {
+            silent: true, symbol: "none",
+            lineStyle: { color: "rgba(255,255,255,.35)", type: "dashed", width: 1 },
+            label: {
+              formatter: "0 轴", color: "#9aa6b5", fontSize: 9,
+              position: "insideStartTop",
+              backgroundColor: "rgba(8,11,16,.72)", padding: [2, 4], borderRadius: 3
+            },
+            data: [{ yAxis: 0 }]
+          },
+          markPoint: {
+            symbol: "circle", symbolSize: 7, silent: true,
+            data: pts
+          }
+        }
+      ]
+    }, true);
+  }
+
+  function renderSector() {
+    if (!SEC || !SEC.list || !SEC.list.length) return;
+    var off = Math.max(0, SEC.dates.length - RANGE);
+    var st = secState(off);
+    var s = secFind(SEC_CODE);
+    SEC_CODE = s.c;
+    drawSecCmp(s, st);
+    drawSecFlow(s, st);
+    $("sec-brief").innerHTML = secBrief(s);
+    $("sec-asof").textContent = "截至 " + SEC.meta.asOf.slice(5) + " · " + SEC.list.length + " 板块 · " + SEC.dates.length + " 日";
+    var sel = $("sector-select");
+    if (sel && sel.value !== s.c) sel.value = s.c;
+  }
+
+  function fillSectorSelect() {
+    var sel = $("sector-select");
+    if (!sel || !SEC) return;
+    sel.innerHTML = SEC.list.map(function (s) {
+      return '<option value="' + s.c + '">' + esc(s.n) + " " + flowText(s.f[s.f.length - 1]) + "</option>";
+    }).join("");
+    sel.value = SEC_CODE;
+    var quick = $("sec-quick");
+    if (quick) {
+      quick.innerHTML = SEC.list.slice(0, 4).map(function (s) {
+        return '<button class="chip' + (s.c === SEC_CODE ? " on" : "") + '" data-code="' + s.c + '">' +
+          esc(s.n) + "</button>";
+      }).join("");
+    }
+  }
+
+  function initSectors() {
+    if (secLoading) return;
+    if (!document.body) return;
+    if (SEC) {
+      fillSectorSelect();
+      renderSector();
+      return;
+    }
+    secLoading = true;
+    var s = document.createElement("script");
+    s.src = "data/sectors.js?v=1";
+    s.async = true;
+    s.onload = function () {
+      SEC = window.SECTOR_DATA || null;
+      secLoading = false;
+      if (!SEC) { $("sec-brief").textContent = "板块数据为空，请运行 scripts/build_sectors.py"; return; }
+      fillSectorSelect();
+      renderSector();
+    };
+    s.onerror = function () {
+      secLoading = false;
+      $("sec-brief").textContent = "板块数据加载失败（data/sectors.js），刷新重试";
+    };
+    document.body.appendChild(s);
+  }
+
+  function bindSectors() {
+    var sel = $("sector-select");
+    if (sel) {
+      sel.addEventListener("change", function () {
+        SEC_CODE = this.value;
+        var quick = $("sec-quick");
+        if (quick) {
+          Array.prototype.forEach.call(quick.children, function (b) {
+            b.classList.toggle("on", b.getAttribute("data-code") === SEC_CODE);
+          });
+        }
+        renderSector();
+      });
+    }
+    var quick = $("sec-quick");
+    if (quick) {
+      quick.addEventListener("click", function (e) {
+        var b = e.target.closest("button");
+        if (!b) return;
+        SEC_CODE = b.getAttribute("data-code");
+        Array.prototype.forEach.call(quick.children, function (x) { x.classList.remove("on"); });
+        b.classList.add("on");
+        renderSector();
+      });
+    }
+  }
+
   function drawAll() {
     if (!DATA || !DATA.days || !DATA.days.length) return;
     var all = DATA.days;
@@ -298,6 +557,7 @@
     drawMain(slice);
     drawTrin(slice);
     drawMcl(slice);
+    if (SEC) renderSector();
   }
 
   /* ---------------- 表格 ---------------- */
@@ -361,7 +621,9 @@
     renderTable(DATA.days);
     drawAll();
     bind();
+    bindSectors();
     setTimeout(drawAll, 60);
+    setTimeout(initSectors, 500);
   }
 
   if (document.readyState === "loading") {

@@ -107,6 +107,29 @@
       </div>
     </section>
 
+    <!-- 板块资金流 -->
+    <section class="sectors" id="sector-box">
+      <div class="chart-head">
+        <h2>板块资金流</h2>
+        <span class="sec-asof" id="sec-asof"></span>
+      </div>
+      <div class="card sec-pick-card">
+        <div class="sec-row">
+          <select id="sector-select" aria-label="选择板块"><option>加载中…</option></select>
+          <span class="sec-quick" id="sec-quick"></span>
+        </div>
+        <div class="sec-brief" id="sec-brief">板块资金流与大盘的对比：R = 板块主力净占比 − 大盘主力净占比，上穿 0 轴说明板块资金相对转强。</div>
+      </div>
+      <div class="card chart-card">
+        <div class="chart-title">板块 vs 上证 <em>归一化，起点=100</em></div>
+        <div id="chart-sec-cmp" class="chart"></div>
+      </div>
+      <div class="card chart-card">
+        <div class="chart-title">相对资金强度 R <em>柱=板块净流入（亿）</em></div>
+        <div id="chart-sec-flow" class="chart"></div>
+      </div>
+    </section>
+
     <!-- 明细 -->
     <section class="card">
       <div class="tbl-head">

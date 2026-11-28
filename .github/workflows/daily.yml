@@ -32,6 +32,9 @@ jobs:
             python scripts/daily_update.py
           fi
 
+      - name: 更新板块资金流
+        run: python scripts/build_sectors.py --days 90 --workers 12
+
       - name: 提交
         run: |
           git config user.name "breadth-bot"

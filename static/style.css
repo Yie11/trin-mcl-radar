@@ -356,3 +356,33 @@ td.dn { color: #35d07f; }
 .about ul { margin: 0 0 10px; padding-left: 16px; }
 .about li { margin: 0 0 6px; }
 .about li::marker { color: #6b7789; }
+/* ---------- 板块资金流 ---------- */
+.sectors { margin-bottom: 12px; }
+.sectors .chart-head { flex-wrap: wrap; row-gap: 4px; }
+.sec-asof { font-size: 10px; color: var(--muted); }
+.sec-pick-card { padding: 10px 10px 12px; margin-bottom: 10px; }
+.sec-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+#sector-select {
+  flex: 1 1 160px;
+  min-width: 0;
+  background: #0e141c;
+  color: #c7d2e0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  appearance: none;
+  -webkit-appearance: none;
+}
+.sec-quick { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.chip {
+  border: 1px solid var(--line);
+  background: var(--card);
+  color: var(--muted);
+  font-size: 11px;
+  padding: 5px 9px;
+  border-radius: 999px;
+}
+.chip.on { color: #fff; border-color: rgba(77, 141, 255, .6); background: rgba(77, 141, 255, .18); }
+.sec-brief { margin-top: 9px; font-size: 11px; line-height: 1.65; color: #8d99a8; }
+.sec-brief b { color: #d7e0eb; }
