@@ -38,6 +38,9 @@ jobs:
       - name: 更新期权 PCR
         run: python scripts/build_pcr.py
 
+      - name: 更新资金分层
+        run: python scripts/build_flow.py
+
       - name: 提交
         run: |
           git config user.name "breadth-bot"

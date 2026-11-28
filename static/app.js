@@ -796,6 +796,121 @@
     document.body.appendChild(s);
   }
 
+  /* ===== 资金分层 ===== */
+  var FLOW = window.FLOW_DATA || null;
+  var flowLoading = false;
+
+  function flowSum(arr, n) {
+    var s = arr.slice(Math.max(0, arr.length - n));
+    var t = 0;
+    for (var i = 0; i < s.length; i++) t += s[i];
+    return t;
+  }
+
+  function flowMa(arr, n) {
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var s = arr.slice(Math.max(0, i - n + 1), i + 1);
+      var t = 0;
+      for (var j = 0; j < s.length; j++) t += s[j];
+      out.push(+(t / s.length).toFixed(2));
+    }
+    return out;
+  }
+
+  function renderFlow() {
+    if (!FLOW || !FLOW.dates || !FLOW.dates.length) return;
+    var t = FLOW.tiers;
+    var big = [], retail = [], i;
+    for (i = 0; i < FLOW.dates.length; i++) {
+      big.push(+(t.xl[i] + t.l[i]).toFixed(2));
+      retail.push(+(t.m[i] + t.s[i]).toFixed(2));
+    }
+    var n = big.length - 1;
+    $('flow-big').textContent = big[n].toFixed(1);
+    $('flow-big').style.color = big[n] >= 0 ? C.red : C.green;
+    $('flow-big5').textContent = '5 日 ' + flowSum(big, 5).toFixed(0) + ' 亿';
+    $('flow-retail').textContent = retail[n].toFixed(1);
+    $('flow-retail').style.color = retail[n] >= 0 ? C.red : C.green;
+    $('flow-retail5').textContent = '5 日 ' + flowSum(retail, 5).toFixed(0) + ' 亿';
+    var s20 = flowSum(big, 20);
+    $('flow-diff').textContent = (s20 >= 0 ? '+' : '') + s20.toFixed(0);
+    $('flow-diff').style.color = s20 >= 0 ? C.yellow : C.blue;
+    $('flow-diff5').textContent = s20 >= 0 ? '净流入' : '净流出';
+    $('flow-asof').textContent = '截至 ' + FLOW.meta.asOf.slice(5) + ' · ' + FLOW.dates.length + ' 日';
+    drawFlow(big, retail);
+  }
+
+  function drawFlow(big, retail) {
+    var c = charts['chart-flow'] || mkChart('chart-flow');
+    if (!c) return;
+    var off = Math.max(0, FLOW.dates.length - RANGE);
+    var dates = FLOW.dates.slice(off);
+    var ma = flowMa(big, 5).slice(off);
+    c.setOption({
+      grid: { left: 44, right: 16, top: 26, bottom: 24 },
+      legend: {
+        data: ['大资金', '散户', '大资金 5 日均'],
+        top: 0, itemWidth: 12, itemHeight: 8,
+        textStyle: { color: C.txt, fontSize: 9 }
+      },
+      tooltip: {
+        trigger: 'axis',
+        backgroundColor: 'rgba(18,24,32,.96)',
+        borderColor: '#2a3542',
+        textStyle: { color: '#e8eef6', fontSize: 11 },
+        formatter: function (ps) {
+          var i2 = ps[0].dataIndex;
+          return dates[i2] + '<br/>大资金 <b>' + (big[off + i2] >= 0 ? '+' : '') + big[off + i2] + ' 亿</b><br/>' +
+            '散户 <b>' + (retail[off + i2] >= 0 ? '+' : '') + retail[off + i2] + ' 亿</b><br/>' +
+            '5 日均 <b>' + (ma[i2] >= 0 ? '+' : '') + ma[i2] + ' 亿</b>';
+        }
+      },
+      xAxis: axisCat(dates),
+      yAxis: {
+        type: 'value',
+        axisLabel: { color: C.txt, fontSize: 9 },
+        splitLine: { lineStyle: { color: C.split } }
+      },
+      series: [
+        {
+          name: '大资金', type: 'bar', barMaxWidth: 7, barGap: '-10%',
+          data: big.slice(off),
+          itemStyle: { color: function (p) { return p.value >= 0 ? C.red : C.green; } }
+        },
+        {
+          name: '散户', type: 'bar', barMaxWidth: 7,
+          data: retail.slice(off),
+          itemStyle: { color: function (p) { return p.value >= 0 ? 'rgba(255,77,94,.42)' : 'rgba(34,197,94,.42)'; } }
+        },
+        {
+          name: '大资金 5 日均', type: 'line', data: ma,
+          symbol: 'none', smooth: true, lineStyle: { width: 1.7, color: C.yellow },
+          markLine: {
+            silent: true, symbol: 'none',
+            data: [{ yAxis: 0, lineStyle: { color: '#4a5568', type: 'dashed', width: 1 }, label: { show: false } }]
+          }
+        }
+      ]
+    });
+  }
+
+  function initFlow() {
+    if (!document.body || flowLoading) return;
+    if (FLOW) { renderFlow(); return; }
+    flowLoading = true;
+    var s = document.createElement('script');
+    s.src = 'data/flow.js?v=1';
+    s.async = true;
+    s.onload = function () {
+      FLOW = window.FLOW_DATA || null;
+      flowLoading = false;
+      if (!FLOW) return;
+      renderFlow();
+    };
+    s.onerror = function () { flowLoading = false; };
+    document.body.appendChild(s);
+  }
   function drawAll() {
     if (!DATA || !DATA.days || !DATA.days.length) return;
     var all = DATA.days;
@@ -805,6 +920,7 @@
     drawMcl(slice);
     if (SEC) renderSector();
     if (PCR) renderPCR();
+    if (FLOW) renderFlow();
   }
 
   /* ---------------- 表格 ---------------- */
@@ -872,6 +988,7 @@
     setTimeout(drawAll, 60);
     setTimeout(initSectors, 500);
     setTimeout(initPCR, 700);
+    setTimeout(initFlow, 900);
   }
 
   if (document.readyState === "loading") {

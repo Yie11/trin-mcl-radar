@@ -439,3 +439,7 @@ td.dn { color: #35d07f; }
 .pcr-kpi i { font-style: normal; font-size: 10px; color: var(--muted); }
 .pcr-hint { margin-top: 9px; font-size: 11px; line-height: 1.65; color: #8d99a8; }
 .pcr-hint strong { color: #d7e0eb; }
+
+/* 资金分层 */
+.flow .chart-head { flex-wrap: wrap; row-gap: 4px; }
+.flow-asof { font-size: 10px; color: var(--muted); }
