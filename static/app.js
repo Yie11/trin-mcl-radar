@@ -1059,7 +1059,7 @@
     var el = document.getElementById("chart-basis");
     if (!el || !window.echarts) return;
     var ch = echarts.getInstanceByDom(el) || echarts.init(el, null, { renderer: "canvas" });
-    var lab = dates.map(function (x) { return x.slice(4, 6) + "-" + x.slice(6); });
+    var lab = dates.map(function (x) { x = String(x).replace(/-/g, ""); return x.slice(4, 6) + "-" + x.slice(6); });
     ch.setOption({
       backgroundColor: "transparent",
       grid: { left: 42, right: 16, top: 18, bottom: 26 },
