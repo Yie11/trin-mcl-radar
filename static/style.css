@@ -353,3 +353,6 @@ td.dn { color: #35d07f; }
   .hc-value { font-size: 29px; }
   .stat b { font-size: 19px; }
 }
+.about ul { margin: 0 0 10px; padding-left: 16px; }
+.about li { margin: 0 0 6px; }
+.about li::marker { color: #6b7789; }
