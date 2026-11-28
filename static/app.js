@@ -1088,6 +1088,133 @@
     }
   }
 
+
+  /* ---------- 风险共振总闸 ---------- */
+  var RESON_READY = false;
+
+  function resonLast(arr) {
+    for (var i = arr.length - 1; i >= 0; i--) if (arr[i] != null) return arr[i];
+    return null;
+  }
+
+  function resonZ(arr, n) {
+    var vals = arr.filter(function (x) { return x != null && isFinite(x); }).slice(-n);
+    if (vals.length < 5) return null;
+    var m = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
+    var sd = Math.sqrt(vals.reduce(function (a, b) { return a + (b - m) * (b - m); }, 0) / vals.length);
+    if (!sd) return null;
+    return (vals[vals.length - 1] - m) / sd;
+  }
+
+  function resonSignals() {
+    var out = [];
+    var D = window.RADAR_DATA || null;
+    if (D && D.days && D.days.length) {
+      var d = D.days[D.days.length - 1];
+      out.push({ n: "TRIN", v: (d.trin || 0).toFixed(2), dir: d.trin > 1.2 ? -1 : (d.trin < 0.8 ? 1 : 0), w: 1,
+                 tip: "家数比 ÷ 金额比" });
+      out.push({ n: "MCL", v: Math.round(d.mcl || 0), dir: d.mcl > 200 ? 1 : (d.mcl < -200 ? -1 : 0), w: 2,
+                 tip: "家数动能 EMA19−EMA39" });
+    }
+    var S = window.SECTOR_DATA || null;
+    if (S && S.list && S.list.length) {
+      var pos = 0, tot = 0;
+      S.list.forEach(function (x) { if (x.f != null) { tot++; if (Number(x.f) > 0) pos++; } });
+      if (tot) {
+        var share = pos / tot * 100;
+        out.push({ n: "板块广度", v: Math.round(share) + "% 净流入", dir: share >= 60 ? 1 : (share <= 40 ? -1 : 0), w: 2,
+                   tip: "净流入板块占比（全板块加总恒为 0，故看广度）" });
+      }
+    }
+    var F = window.FLOW_DATA || null;
+    if (F && F.tiers && F.tiers.main) {
+      var mv = resonLast(F.tiers.main);
+      if (mv != null) out.push({ n: "大资金", v: (mv > 0 ? "+" : "") + mv.toFixed(0) + " 亿", dir: mv > 0 ? 1 : -1, w: 2,
+                                 tip: "超大单+大单当日净流入" });
+    }
+    var C = window.PCR_DATA || null;
+    if (C && C.mkt && C.mkt.cv && C.mkt.pv) {
+      var z = resonZ(C.mkt.pv.map(function (p, i) {
+        var c = C.mkt.cv[i];
+        return (c ? p / c * 100 : null);
+      }), 20);
+      if (z != null) {
+        var dir = z >= 2 ? -1 : (z <= -2 ? 1 : 0);
+        out.push({ n: "PCR z", v: (z > 0 ? "+" : "") + z.toFixed(2), dir: dir, w: 2,
+                   tip: "认沽/认购 z-score，±2 为情绪突变" });
+      }
+    }
+    var T = window.SEATS_DATA || null;
+    if (T && T.IF && T.IF.length) {
+      var ifa = T.IF.filter(function (x) { return x != null; });
+      if (ifa.length >= 6) {
+        var ch = ifa[ifa.length - 1] - ifa[ifa.length - 6];
+        out.push({ n: "席位 IF", v: (ch > 0 ? "+" : "") + Math.round(ch) + " 手", dir: ch > 0 ? 1 : -1, w: 2,
+                   tip: "前 20 会员净多单 5 日变化" });
+      }
+    }
+    var B = window.BASIS_DATA || null;
+    if (B && B.near_r && B.far_r) {
+      var nr = resonLast(B.near_r), fr = resonLast(B.far_r);
+      if (nr != null && fr != null) {
+        out.push({ n: "近远基差", v: nr.toFixed(1) + "% / " + fr.toFixed(1) + "%",
+                   dir: (fr < -3 && nr > 0) ? -1 : (fr > 0 && nr > 0 ? 1 : 0), w: 1,
+                   tip: "近月 / 远月年化基差" });
+      }
+    }
+    return out;
+  }
+
+  function renderReson() {
+    var box = document.getElementById("reson-box");
+    if (!box) return;
+    var sig = resonSignals();
+    if (!sig.length) return;
+    var wb = 0, wu = 0, wt = 0;
+    sig.forEach(function (s) {
+      wt += s.w;
+      if (s.dir < 0) wb += s.w;
+      else if (s.dir > 0) wu += s.w;
+    });
+    var risk = Math.round(wb / wt * 100);
+
+    var el = document.getElementById("reson-num");
+    el.textContent = risk;
+    var lamp = document.getElementById("reson-lamp");
+    var txt = risk >= 60 ? "风险偏高" : (risk >= 35 ? "多空胶着" : "偏多");
+    lamp.textContent = txt;
+    box.className = "reson " + (risk >= 60 ? "hot" : (risk >= 35 ? "warm" : "cool"));
+
+    var asof = document.getElementById("reson-asof");
+    if (asof) asof.textContent = "综合 " + sig.length + " 项 · 权重 " + wt;
+
+    var list = document.getElementById("reson-list");
+    list.innerHTML = sig.map(function (s) {
+      var cls = s.dir < 0 ? "dn" : (s.dir > 0 ? "up" : "mid");
+      var lab = s.dir < 0 ? "偏空" : (s.dir > 0 ? "偏多" : "中性");
+      return '<div class="reson-row"><span class="rn">' + s.n + '</span>' +
+             '<span class="rv">' + s.v + '</span>' +
+             '<span class="rd ' + cls + '">' + lab + '</span>' +
+             '<span class="rt">' + s.tip + '</span></div>';
+    }).join("");
+
+    var det = document.getElementById("reson-detail");
+    if (det) det.textContent = "空头证据权重 " + wb + " · 多头 " + wu + " · 中性 " + (wt - wb - wu);
+  }
+
+  function initReson() {
+    if (!document.body || !document.getElementById("reson-box")) return;
+    var tries = 0;
+    (function poll() {
+      tries++;
+      var n = resonSignals().length;
+      if (n >= 4) { renderReson(); }
+      var have = window.RADAR_DATA && window.SECTOR_DATA && window.FLOW_DATA && window.PCR_DATA && window.SEATS_DATA && window.BASIS_DATA;
+      if (have || tries > 40) { renderReson(); return; }
+      setTimeout(poll, 300);
+    })();
+  }
+
   function drawAll() {
     if (!DATA || !DATA.days || !DATA.days.length) return;
     var all = DATA.days;
@@ -1099,6 +1226,7 @@
     if (PCR) renderPCR();
     if (SEATS) renderSeats();
     if (BASIS) renderBasis();
+    if (document.getElementById('reson-box')) setTimeout(renderReson, 1200);
     if (FLOW) renderFlow();
   }
 
@@ -1169,6 +1297,7 @@
     setTimeout(initPCR, 700);
     setTimeout(initSeats, 800);
     setTimeout(initBasis, 900);
+    setTimeout(initReson, 1000);
     setTimeout(initFlow, 900);
   }
 

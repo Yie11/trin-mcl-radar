@@ -459,3 +459,24 @@ td.dn { color: #35d07f; }
 .basis .chart { height: 200px; }
 .basis .v.up { color: #ff5c6c; }
 .basis .v.dn { color: #3ecf8e; }
+
+.reson { margin: 6px 0 2px; }
+.reson-top { display: flex; gap: 14px; align-items: flex-start; margin: 4px 0 10px; }
+.reson-score { text-align: center; min-width: 96px; padding: 10px 8px; border-radius: 12px; background: rgba(255,255,255,.03); border: 1px solid rgba(255,255,255,.07); }
+.reson-score .num { font-size: 34px; font-weight: 700; line-height: 1; letter-spacing: -1px; }
+.reson-score .lamp { font-size: 11px; margin-top: 5px; color: #9aa5b5; }
+.reson.cool .reson-score .num { color: #3ecf8e; }
+.reson.warm .reson-score .num { color: #e8b44a; }
+.reson.hot .reson-score .num { color: #ff5c6c; }
+.reson-note { flex: 1; font-size: 12px; line-height: 1.65; color: #9aa5b5; }
+.reson-note b { color: #dfe6f0; }
+.reson-note .muted { color: #6b7789; font-size: 11px; margin-top: 4px; }
+.reson-list { display: flex; flex-direction: column; gap: 2px; }
+.reson-row { display: grid; grid-template-columns: 62px 1fr 48px; grid-template-areas: "n v d" "t t t"; gap: 2px 8px; padding: 7px 8px; border-radius: 8px; background: rgba(255,255,255,.025); font-size: 12px; }
+.reson-row .rn { grid-area: n; color: #9aa5b5; }
+.reson-row .rv { grid-area: v; color: #dfe6f0; font-variant-numeric: tabular-nums; }
+.reson-row .rd { grid-area: d; text-align: right; font-size: 11px; }
+.reson-row .rd.up { color: #3ecf8e; }
+.reson-row .rd.dn { color: #ff5c6c; }
+.reson-row .rd.mid { color: #9aa5b5; }
+.reson-row .rt { grid-area: t; color: #6b7789; font-size: 10px; }
