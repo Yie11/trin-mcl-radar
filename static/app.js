@@ -319,14 +319,15 @@
     return list[0];
   }
 
-  function secBrief(s) {
+  function secBrief(s, off) {
+    off = off || 0;
     var last = s.d.length - 1;
     var rv = s.d[last], fv = s.f[last], pv = s.r[last];
     var zn = secZ(s), zLast = zn[last];
     // 注意：这里算的是 R（板块净占比 − 大盘净占比）的过零，不是 z 的；
     // z 的 0 只是「R 回到 60 日均值」，两件事不能混为一谈。
     var iR = -1, i;
-    for (i = last; i > 0; i--) {
+    for (i = last; i > off; i--) {
       var a = s.d[i - 1], b = s.d[i];
       if (a === null || b === null) continue;
       if (a < 0 && b >= 0) { iR = i; break; }
@@ -334,18 +335,19 @@
     var txt = "<b>" + esc(s.n) + "</b> · 最新 " + SEC.dates[last] + "：板块主力 " + flowText(fv) +
       "（净占比 " + num(pv, 2) + "%），大盘 " + num(SEC.mkt.r[last], 2) + "%，R " + signed(rv, 2) + "（60 日 z " + signed(zLast, 2) + "）" +
       " —— 板块资金" + (rv >= 0 ? "强于" : "弱于") + "大盘。";
-    if (iR > 0) {
-      txt += " R 最近一次上穿 0 轴：" + SEC.dates[iR] + "。";
+    if (iR > off) {
+      txt += " 近 " + (last - off + 1) + " 日 R 最近一次上穿 0 轴：" + SEC.dates[iR] + "。";
     } else {
-      txt += " 近 " + SEC.dates.length + " 个交易日内 R 没有上穿 0 轴。";
+      txt += " 近 " + (last - off + 1) + " 日 R 没有上穿 0 轴。";
     }
     // 价格口径：资金转强 ≠ 价格已经跑赢，两个口径分开说清楚
     var cl0 = null, k0;
-    for (k0 = 0; k0 < s.cl.length; k0++) if (s.cl[k0] !== null) { cl0 = s.cl[k0]; break; }
-    var clL = s.cl[last], m0 = SEC.mkt.c[0], mL = SEC.mkt.c[last];
+    for (k0 = off; k0 < s.cl.length; k0++) if (s.cl[k0] !== null) { cl0 = s.cl[k0]; break; }
+    var m0 = SEC.mkt.c[off];
+    var clL = s.cl[last], mL = SEC.mkt.c[last];
     if (cl0 && clL && m0 && mL) {
       var excess = ((clL / cl0 - 1) - (mL / m0 - 1)) * 100;
-      txt += " 区间累计超额 <b>" + signed(excess, 1) + "%</b>（价格口径）。";
+      txt += " 同区间累计超额 <b>" + signed(excess, 1) + "%</b>（价格口径）。";
     }
     var f5 = 0, n5 = 0;
     for (var j = Math.max(0, last - 4); j <= last; j++) {
@@ -538,6 +540,103 @@
     }, true);
   }
 
+  /* ---------- 累计：资金流 / 超额收益 ---------- */
+  function drawSecCum(s, st) {
+    var cl = s.cl.slice(st.off), F = s.f.slice(st.off);
+    var baseS = null, i;
+    for (i = 0; i < cl.length; i++) if (cl[i] !== null) { baseS = cl[i]; break; }
+    var baseM = st.mktC[0];
+
+    var cum = [], acc = 0;
+    for (i = 0; i < F.length; i++) {
+      acc += (F[i] === null || F[i] === undefined) ? 0 : F[i];
+      cum.push(+acc.toFixed(1));
+    }
+    var ex = cl.map(function (v, k) {
+      if (v === null || !baseS || !baseM || st.mktC[k] === null) return null;
+      return +(((v / baseS - 1) - (st.mktC[k] / baseM - 1)) * 100).toFixed(2);
+    });
+
+    var cf = charts["chart-sec-cumf"] || mkChart("chart-sec-cumf");
+    if (cf) {
+      cf.setOption({
+        grid: { left: 44, right: 12, top: 16, bottom: 22 },
+        tooltip: {
+          trigger: "axis", backgroundColor: "rgba(18,24,32,.96)", borderColor: "#2a3542",
+          textStyle: { color: "#e8eef6", fontSize: 11 },
+          formatter: function (ps) {
+            var k = ps[0].dataIndex;
+            return st.dates[k] + "<br/>累计净流入 <b>" + flowText(cum[k], 0) + "</b><br/>" +
+                   "当日净流入 " + flowText(F[k]) + "（净占比 " + num(s.r.slice(st.off)[k], 2) + "%）";
+          }
+        },
+        axisPointer: { lineStyle: { color: "rgba(255,255,255,.18)" } },
+        xAxis: axisCat(st.dates),
+        yAxis: {
+          type: "value", scale: true,
+          splitLine: { lineStyle: { color: C.split } },
+          axisLabel: { color: C.txt, fontSize: 9 }
+        },
+        series: [{
+          name: "累计净流入", type: "bar", barMaxWidth: 10,
+          data: cum.map(function (v) {
+            return {
+              value: v,
+              itemStyle: {
+                color: v >= 0 ? C.redSoft : C.greenSoft,
+                borderRadius: v >= 0 ? [2, 2, 0, 0] : [0, 0, 2, 2]
+              }
+            };
+          }),
+          markLine: {
+            silent: true, symbol: "none",
+            data: [{ yAxis: 0, lineStyle: { color: "rgba(255,255,255,.35)", width: 1 }, label: { show: false } }]
+          }
+        }]
+      }, true);
+    }
+
+    var cx = charts["chart-sec-cumx"] || mkChart("chart-sec-cumx");
+    if (cx) {
+      cx.setOption({
+        grid: { left: 44, right: 34, top: 16, bottom: 22 },
+        tooltip: {
+          trigger: "axis", backgroundColor: "rgba(18,24,32,.96)", borderColor: "#2a3542",
+          textStyle: { color: "#e8eef6", fontSize: 11 },
+          formatter: function (ps) {
+            var k = ps[0].dataIndex;
+            return st.dates[k] + "<br/>累计超额 <b>" + signed(ex[k], 1) + "%</b><br/>" +
+                   esc(s.n) + " 累计 " + signed(baseS ? (cl[k] / baseS - 1) * 100 : null, 1) + "% · 上证 累计 " +
+                   signed(st.mktC[k] !== null ? (st.mktC[k] / baseM - 1) * 100 : null, 1) + "%";
+          }
+        },
+        axisPointer: { lineStyle: { color: "rgba(255,255,255,.18)" } },
+        xAxis: axisCat(st.dates),
+        yAxis: {
+          type: "value", scale: true,
+          splitLine: { lineStyle: { color: C.split } },
+          axisLabel: { color: C.txt, fontSize: 9, formatter: "{value}%" }
+        },
+        series: [{
+          name: "累计超额", type: "line", smooth: true, symbol: "none",
+          lineStyle: { color: C.yellow, width: 1.8 },
+          itemStyle: { color: C.yellow },
+          areaStyle: {
+            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              { offset: 0, color: "rgba(255,210,94,.22)" },
+              { offset: 1, color: "rgba(255,210,94,0)" }
+            ])
+          },
+          data: ex,
+          markLine: {
+            silent: true, symbol: "none",
+            data: [{ yAxis: 0, lineStyle: { color: "rgba(255,255,255,.35)", width: 1 }, label: { show: false } }]
+          }
+        }]
+      }, true);
+    }
+  }
+
   /* ---------- 板块热力榜 ---------- */
   var HEAT_KEY = "f";
   var HEAT_ALL = false;
@@ -628,7 +727,8 @@
     SEC_CODE = s.c;
     drawSecCmp(s, st);
     drawSecFlow(s, st);
-    $("sec-brief").innerHTML = secBrief(s);
+    drawSecCum(s, st);
+    $("sec-brief").innerHTML = secBrief(s, off);
     $("sec-asof").textContent = "截至 " + SEC.meta.asOf.slice(5) + " · " + SEC.list.length + " 板块 · " + SEC.dates.length + " 日";
     var sel = $("sector-select");
     if (sel && sel.value !== s.c) sel.value = s.c;
