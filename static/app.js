@@ -322,18 +322,19 @@
   function secBrief(s) {
     var last = s.d.length - 1;
     var rv = s.d[last], fv = s.f[last], pv = s.r[last];
+    var zn = secZ(s), zLast = zn[last];
     var cross = -1, up = false;
     for (var i = last; i > 0; i--) {
-      var a = s.d[i - 1], b = s.d[i];
+      var a = zn[i - 1], b = zn[i];
       if (a === null || b === null) continue;
       if (a < 0 && b >= 0) { cross = i; up = true; break; }
       if (a >= 0 && b < 0) { cross = i; up = false; break; }
     }
     var txt = "<b>" + esc(s.n) + "</b> · 最新 " + SEC.dates[last] + "：板块主力 " + flowText(fv) +
-      "（净占比 " + num(pv, 2) + "%），大盘 " + num(SEC.mkt.r[last], 2) + "%，R " + signed(rv, 2) +
+      "（净占比 " + num(pv, 2) + "%），大盘 " + num(SEC.mkt.r[last], 2) + "%，R " + signed(rv, 2) + "（z " + signed(zLast, 2) + "）" +
       " —— 板块资金" + (rv >= 0 ? "强于" : "弱于") + "大盘。";
     if (cross > 0) {
-      txt += " 最近一次" + (up ? "上穿" : "下穿") + " 0 轴：" + SEC.dates[cross] + "。";
+      txt += " 最近一次" + (up ? "上穿" : "下穿") + " 均值（0 轴）：" + SEC.dates[cross] + "。";
     }
     var f5 = 0, n5 = 0;
     for (var j = Math.max(0, last - 4); j <= last; j++) {
@@ -391,13 +392,35 @@
     }, true);
   }
 
+  function secZ(s, win) {
+    win = win || 60;
+    var d = s.d, out = [];
+    for (var i = 0; i < d.length; i++) {
+      var start = Math.max(0, i - win + 1), vals = [];
+      for (var j = start; j <= i; j++) {
+        var v = d[j];
+        if (v !== null && v !== undefined && isFinite(v)) vals.push(v);
+      }
+      if (d[i] === null || d[i] === undefined || vals.length < 20) { out.push(null); continue; }
+      var m = 0, k;
+      for (k = 0; k < vals.length; k++) m += vals[k];
+      m /= vals.length;
+      var vv = 0;
+      for (k = 0; k < vals.length; k++) vv += (vals[k] - m) * (vals[k] - m);
+      var sd = Math.sqrt(vv / vals.length);
+      out.push(sd ? +((d[i] - m) / sd).toFixed(2) : null);
+    }
+    return out;
+  }
+
   function drawSecFlow(s, st) {
     var c = charts["chart-sec-flow"] || mkChart("chart-sec-flow");
     if (!c) return;
     var R = s.d.slice(st.off), F = s.f.slice(st.off);
+    var Z = secZ(s).slice(st.off);
     var pts = [], i;
-    for (i = 1; i < R.length; i++) {
-      var a = R[i - 1], b = R[i];
+    for (i = 1; i < Z.length; i++) {
+      var a = Z[i - 1], b = Z[i];
       if (a === null || b === null) continue;
       if ((a < 0 && b >= 0) || (a >= 0 && b < 0)) {
         pts.push({
@@ -418,7 +441,7 @@
         textStyle: { color: "#e8eef6", fontSize: 11 },
         formatter: function (ps) {
           var k = ps[0].dataIndex;
-          return st.dates[k] + "<br/>相对强度 R <b>" + signed(R[k], 2) + "</b><br/>" +
+          return st.dates[k] + "<br/>标准化强度 z <b>" + signed(Z[k], 2) + "</b>（R " + signed(R[k], 2) + "）<br/>" +
                  "板块净流入 " + flowText(F[k]) + "<br/>" +
                  "板块净占比 " + num(s.r.slice(st.off)[k], 2) + "% · 大盘 " + num(st.mktR[k], 2) + "%";
         }
@@ -451,22 +474,24 @@
           })
         },
         {
-          name: "相对强度 R", type: "line", yAxisIndex: 1, smooth: true, symbol: "none",
+          name: "标准化强度 z", type: "line", yAxisIndex: 1, smooth: true, symbol: "none",
           lineStyle: { color: C.yellow, width: 1.8 },
           itemStyle: { color: C.yellow },
-          data: R,
+          data: Z,
           markLine: {
             silent: true, symbol: "none",
-            lineStyle: { color: "rgba(255,255,255,.35)", type: "dashed", width: 1 },
-            label: {
-              formatter: "0 轴", color: "#9aa6b5", fontSize: 9,
-              position: "insideStartTop",
-              backgroundColor: "rgba(8,11,16,.72)", padding: [2, 4], borderRadius: 3
-            },
-            data: [{ yAxis: 0 }]
+            data: [
+              { yAxis: 0, lineStyle: { color: "rgba(255,255,255,.6)", width: 1 },
+                label: { formatter: "0 均值", color: "#c3cedd", fontSize: 9, position: "insideEndTop",
+                         backgroundColor: "rgba(8,11,16,.75)", padding: [2, 4], borderRadius: 3 } },
+              { yAxis: 1, lineStyle: { color: "rgba(255,255,255,.16)", type: "dashed", width: 1 } },
+              { yAxis: -1, lineStyle: { color: "rgba(255,255,255,.16)", type: "dashed", width: 1 } },
+              { yAxis: 2, lineStyle: { color: "rgba(255,90,110,.38)", type: "dashed", width: 1 } },
+              { yAxis: -2, lineStyle: { color: "rgba(60,200,140,.38)", type: "dashed", width: 1 } }
+            ]
           },
           markPoint: {
-            symbol: "circle", symbolSize: 7, silent: true,
+            symbol: "circle", symbolSize: 6, silent: true,
             data: pts
           }
         }
