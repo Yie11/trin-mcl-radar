@@ -557,42 +557,83 @@
       return +(((v / baseS - 1) - (st.mktC[k] / baseM - 1)) * 100).toFixed(2);
     });
 
+    // 5 日均值：累计曲线的「均线」没有意义（只是把曲线右移两天），
+    // 真正能看拐点的是「每日增量」的 5 日均，即最近 5 天平均每天流入多少、平均每天超额多少。
+    function ma5(arr) {
+      var out = [], i, j, sum, n;
+      for (i = 0; i < arr.length; i++) {
+        sum = 0; n = 0;
+        for (j = Math.max(0, i - 4); j <= i; j++) {
+          if (arr[j] === null || arr[j] === undefined) continue;
+          sum += arr[j]; n++;
+        }
+        out.push(n >= 3 ? +(sum / n).toFixed(2) : null);
+      }
+      return out;
+    }
+    var ma5f = ma5(F);
+    var dEx = ex.map(function (v, k) {
+      if (v === null || k === 0 || ex[k - 1] === null) return null;
+      return v - ex[k - 1];
+    });
+    var ma5x = ma5(dEx);
+
     var cf = charts["chart-sec-cumf"] || mkChart("chart-sec-cumf");
     if (cf) {
       cf.setOption({
-        grid: { left: 44, right: 12, top: 16, bottom: 22 },
+        grid: { left: 48, right: 40, top: 16, bottom: 22 },
         tooltip: {
           trigger: "axis", backgroundColor: "rgba(18,24,32,.96)", borderColor: "#2a3542",
           textStyle: { color: "#e8eef6", fontSize: 11 },
           formatter: function (ps) {
             var k = ps[0].dataIndex;
             return st.dates[k] + "<br/>累计净流入 <b>" + flowText(cum[k], 0) + "</b><br/>" +
-                   "当日净流入 " + flowText(F[k]) + "（净占比 " + num(s.r.slice(st.off)[k], 2) + "%）";
+                   "当日净流入 " + flowText(F[k]) + "（净占比 " + num(s.r.slice(st.off)[k], 2) + "%）<br/>" +
+                   "5 日均净流入 <b>" + (ma5f[k] === null ? "--" : flowText(ma5f[k], 1)) + "/日</b>";
           }
         },
         axisPointer: { lineStyle: { color: "rgba(255,255,255,.18)" } },
         xAxis: axisCat(st.dates),
-        yAxis: {
-          type: "value", scale: true,
-          splitLine: { lineStyle: { color: C.split } },
-          axisLabel: { color: C.txt, fontSize: 9 }
-        },
-        series: [{
-          name: "累计净流入", type: "bar", barMaxWidth: 10,
-          data: cum.map(function (v) {
-            return {
-              value: v,
-              itemStyle: {
-                color: v >= 0 ? C.redSoft : C.greenSoft,
-                borderRadius: v >= 0 ? [2, 2, 0, 0] : [0, 0, 2, 2]
-              }
-            };
-          }),
-          markLine: {
-            silent: true, symbol: "none",
-            data: [{ yAxis: 0, lineStyle: { color: "rgba(255,255,255,.35)", width: 1 }, label: { show: false } }]
+        yAxis: [
+          {
+            type: "value", scale: true,
+            splitLine: { lineStyle: { color: C.split } },
+            axisLabel: { color: C.txt, fontSize: 9 }
+          },
+          {
+            type: "value", scale: true,
+            splitLine: { show: false },
+            axisLabel: { color: C.yellow, fontSize: 8, formatter: "{value}" }
           }
-        }]
+        ],
+        series: [
+          {
+            name: "累计净流入", type: "bar", barMaxWidth: 10,
+            data: cum.map(function (v) {
+              return {
+                value: v,
+                itemStyle: {
+                  color: v >= 0 ? C.redSoft : C.greenSoft,
+                  borderRadius: v >= 0 ? [2, 2, 0, 0] : [0, 0, 2, 2]
+                }
+              };
+            }),
+            markLine: {
+              silent: true, symbol: "none",
+              data: [{ yAxis: 0, lineStyle: { color: "rgba(255,255,255,.35)", width: 1 }, label: { show: false } }]
+            }
+          },
+          {
+            name: "5 日均净流入", type: "line", yAxisIndex: 1, smooth: true, symbol: "none",
+            lineStyle: { color: C.yellow, width: 1.3, opacity: .9 },
+            itemStyle: { color: C.yellow },
+            data: ma5f,
+            markLine: {
+              silent: true, symbol: "none",
+              data: [{ yAxis: 0, lineStyle: { color: "rgba(255,210,94,.35)", type: "dashed", width: 1 }, label: { show: false } }]
+            }
+          }
+        ]
       }, true);
     }
 
@@ -607,16 +648,24 @@
             var k = ps[0].dataIndex;
             return st.dates[k] + "<br/>累计超额 <b>" + signed(ex[k], 1) + "%</b><br/>" +
                    esc(s.n) + " 累计 " + signed(baseS ? (cl[k] / baseS - 1) * 100 : null, 1) + "% · 上证 累计 " +
-                   signed(st.mktC[k] !== null ? (st.mktC[k] / baseM - 1) * 100 : null, 1) + "%";
+                   signed(st.mktC[k] !== null ? (st.mktC[k] / baseM - 1) * 100 : null, 1) + "%<br/>" +
+                   "5 日均超额 <b>" + (ma5x[k] === null ? "--" : signed(ma5x[k], 2) + "%/日") + "</b>";
           }
         },
         axisPointer: { lineStyle: { color: "rgba(255,255,255,.18)" } },
         xAxis: axisCat(st.dates),
-        yAxis: {
-          type: "value", scale: true,
-          splitLine: { lineStyle: { color: C.split } },
-          axisLabel: { color: C.txt, fontSize: 9, formatter: "{value}%" }
-        },
+        yAxis: [
+          {
+            type: "value", scale: true,
+            splitLine: { lineStyle: { color: C.split } },
+            axisLabel: { color: C.txt, fontSize: 9, formatter: "{value}%" }
+          },
+          {
+            type: "value", scale: true,
+            splitLine: { show: false },
+            axisLabel: { color: C.blue, fontSize: 8, formatter: "{value}%" }
+          }
+        ],
         series: [{
           name: "累计超额", type: "line", smooth: true, symbol: "none",
           lineStyle: { color: C.yellow, width: 1.8 },
@@ -631,6 +680,16 @@
           markLine: {
             silent: true, symbol: "none",
             data: [{ yAxis: 0, lineStyle: { color: "rgba(255,255,255,.35)", width: 1 }, label: { show: false } }]
+          }
+        },
+        {
+          name: "5 日均超额", type: "line", yAxisIndex: 1, smooth: true, symbol: "none",
+          lineStyle: { color: C.blue, width: 1.2, opacity: .85 },
+          itemStyle: { color: C.blue },
+          data: ma5x,
+          markLine: {
+            silent: true, symbol: "none",
+            data: [{ yAxis: 0, lineStyle: { color: "rgba(77,141,255,.3)", type: "dashed", width: 1 }, label: { show: false } }]
           }
         }]
       }, true);
