@@ -323,18 +323,21 @@
     var last = s.d.length - 1;
     var rv = s.d[last], fv = s.f[last], pv = s.r[last];
     var zn = secZ(s), zLast = zn[last];
-    var cross = -1, up = false;
-    for (var i = last; i > 0; i--) {
-      var a = zn[i - 1], b = zn[i];
+    // 注意：这里算的是 R（板块净占比 − 大盘净占比）的过零，不是 z 的；
+    // z 的 0 只是「R 回到 60 日均值」，两件事不能混为一谈。
+    var iR = -1, i;
+    for (i = last; i > 0; i--) {
+      var a = s.d[i - 1], b = s.d[i];
       if (a === null || b === null) continue;
-      if (a < 0 && b >= 0) { cross = i; up = true; break; }
-      if (a >= 0 && b < 0) { cross = i; up = false; break; }
+      if (a < 0 && b >= 0) { iR = i; break; }
     }
     var txt = "<b>" + esc(s.n) + "</b> · 最新 " + SEC.dates[last] + "：板块主力 " + flowText(fv) +
-      "（净占比 " + num(pv, 2) + "%），大盘 " + num(SEC.mkt.r[last], 2) + "%，R " + signed(rv, 2) + "（z " + signed(zLast, 2) + "）" +
+      "（净占比 " + num(pv, 2) + "%），大盘 " + num(SEC.mkt.r[last], 2) + "%，R " + signed(rv, 2) + "（60 日 z " + signed(zLast, 2) + "）" +
       " —— 板块资金" + (rv >= 0 ? "强于" : "弱于") + "大盘。";
-    if (cross > 0) {
-      txt += " 最近一次" + (up ? "上穿" : "下穿") + " 均值（0 轴）：" + SEC.dates[cross] + "。";
+    if (iR > 0) {
+      txt += " R 最近一次上穿 0 轴：" + SEC.dates[iR] + "。";
+    } else {
+      txt += " 近 " + SEC.dates.length + " 个交易日内 R 没有上穿 0 轴。";
     }
     var f5 = 0, n5 = 0;
     for (var j = Math.max(0, last - 4); j <= last; j++) {
@@ -419,8 +422,8 @@
     var R = s.d.slice(st.off), F = s.f.slice(st.off);
     var Z = secZ(s).slice(st.off);
     var pts = [], i;
-    for (i = 1; i < Z.length; i++) {
-      var a = Z[i - 1], b = Z[i];
+    for (i = 1; i < R.length; i++) {
+      var a = R[i - 1], b = R[i];
       if (a === null || b === null) continue;
       if ((a < 0 && b >= 0) || (a >= 0 && b < 0)) {
         pts.push({
@@ -441,7 +444,7 @@
         textStyle: { color: "#e8eef6", fontSize: 11 },
         formatter: function (ps) {
           var k = ps[0].dataIndex;
-          return st.dates[k] + "<br/>标准化强度 z <b>" + signed(Z[k], 2) + "</b>（R " + signed(R[k], 2) + "）<br/>" +
+          return st.dates[k] + "<br/>R <b>" + signed(R[k], 2) + "</b>（60 日 z " + signed(Z[k], 2) + "）<br/>" +
                  "板块净流入 " + flowText(F[k]) + "<br/>" +
                  "板块净占比 " + num(s.r.slice(st.off)[k], 2) + "% · 大盘 " + num(st.mktR[k], 2) + "%";
         }
@@ -474,20 +477,14 @@
           })
         },
         {
-          name: "标准化强度 z", type: "line", yAxisIndex: 1, smooth: true, symbol: "none",
+          name: "相对资金强度 R", type: "line", yAxisIndex: 1, smooth: true, symbol: "none",
           lineStyle: { color: C.yellow, width: 1.8 },
           itemStyle: { color: C.yellow },
-          data: Z,
+          data: R,
           markLine: {
             silent: true, symbol: "none",
             data: [
-              { yAxis: 0, lineStyle: { color: "rgba(255,255,255,.6)", width: 1 },
-                label: { formatter: "0 均值", color: "#c3cedd", fontSize: 9, position: "insideEndTop",
-                         backgroundColor: "rgba(8,11,16,.75)", padding: [2, 4], borderRadius: 3 } },
-              { yAxis: 1, lineStyle: { color: "rgba(255,255,255,.16)", type: "dashed", width: 1 } },
-              { yAxis: -1, lineStyle: { color: "rgba(255,255,255,.16)", type: "dashed", width: 1 } },
-              { yAxis: 2, lineStyle: { color: "rgba(255,90,110,.38)", type: "dashed", width: 1 } },
-              { yAxis: -2, lineStyle: { color: "rgba(60,200,140,.38)", type: "dashed", width: 1 } }
+              { yAxis: 0, lineStyle: { color: "rgba(255,255,255,.45)", width: 1 }, label: { show: false } }
             ]
           },
           markPoint: {
