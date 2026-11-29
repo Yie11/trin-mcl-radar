@@ -294,7 +294,7 @@
   /* ---------------- 板块资金流（懒加载 data/sectors.js） ---------------- */
   var SEC = window.SECTOR_DATA || null;
   var SEC_CODE = null;
-  var SEC_KIND = "all"; // all / ind（行业）/ con（概念）
+  var SEC_KIND = "ind"; // all / ind（行业）/ con（概念）
   var secLoading = false;
 
   function esc(s) {
@@ -734,9 +734,12 @@
     var w = Math.min(100, Math.round(Math.abs(fv || 0) / maxAbs * 100));
     var chgTxt = chg === null ? "" : '<em class="' + (chg >= 0 ? "up" : "dn") + '">' +
       (chg >= 0 ? "+" : "") + chg.toFixed(1) + "%</em>";
+    var kindTag = SEC_KIND === "all"
+      ? '<i class="heat-kind' + (secKindOf(s) === "con" ? " con" : "") + '">' + secKindTag(s) + "</i>"
+      : "";
     return '<div class="heat-row' + (s.c === SEC_CODE ? " on" : "") + '" data-code="' + s.c + '">' +
       '<span class="heat-rank">' + rank + "</span>" +
-      '<span class="heat-name">' + esc(s.n) + chgTxt + "</span>" +
+      '<span class="heat-name">' + esc(s.n) + kindTag + chgTxt + "</span>" +
       '<span class="heat-flow ' + (fv >= 0 ? "up" : "dn") + '">' + (fv >= 0 ? "+" : "") + Number(fv).toFixed(1) + "</span>" +
       '<span class="heat-r ' + (rv >= 0 ? "up" : "dn") + '">' + signed(rv, 2) + "</span>" +
       '<i class="heat-bar' + (fv < 0 ? " dn" : "") + '" style="width:' + w + '%"></i>' +
@@ -761,19 +764,8 @@
       });
     }
     var rows = [];
-    if (HEAT_ALL) {
-      arr.forEach(function (o, i) { rows.push(heatRow(o.s, i + 1, maxAbs, key, last)); });
-    } else {
-      arr.slice(0, 10).forEach(function (o, i) { rows.push(heatRow(o.s, i + 1, maxAbs, key, last)); });
-      if (arr.length > 20) {
-        rows.push('<div class="heat-sep">…</div>');
-        arr.slice(-10).forEach(function (o, i) { rows.push(heatRow(o.s, arr.length - 10 + i + 1, maxAbs, key, last)); });
-      }
-    }
+    arr.forEach(function (o, i) { rows.push(heatRow(o.s, i + 1, maxAbs, key, last)); });
     box.innerHTML = rows.join("");
-    box.classList.toggle("all", HEAT_ALL);
-    var more = $("sec-heat-more");
-    if (more) more.textContent = HEAT_ALL ? "收起" : "展开全部 " + arr.length + " 个板块";
     var tabs = $("sec-heat-tabs");
     if (tabs) {
       Array.prototype.forEach.call(tabs.children, function (b) {

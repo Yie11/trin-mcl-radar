@@ -39,6 +39,18 @@ INDEXES = [("1.000001", "沪市"), ("0.399106", "深市")]
 
 KINDS = [(2, "ind"), (3, "con")]  # 2=行业板块, 3=概念板块
 
+# 这些"概念板块"其实是全市场统计口径（两融、指数成分、基金仓位），不是题材，
+# 留在列表里会一直霸榜，剔除掉更好用。
+SKIP_CON = {
+    "融资融券", "沪股通", "深股通", "MSCI中国", "富时罗素", "标准普尔", "富时A50",
+    "HS300_", "深成500", "上证50_", "上证180_", "上证380", "中证500", "中证100",
+    "深证100R", "创业板综", "创业板50", "央视50",
+    "大盘股", "中盘股", "小盘股", "微盘股", "低价股", "百元股", "破净股",
+    "大盘成长", "大盘价值", "中盘成长", "中盘价值", "小盘成长", "小盘价值",
+    "科技风格", "2026中报预增", "2026中报预减", "预盈预增", "预亏预减",
+    "基金减仓", "基金重仓", "社保重仓", "QFII重仓", "券商重仓",
+}
+
 
 def fetch_sector_list(log=print):
     """分页拉取行业 + 概念板块，接口 pz 上限 100。"""
@@ -53,9 +65,12 @@ def fetch_sector_list(log=print):
             diff = data.get("diff") or []
             for it in diff:
                 code = it.get("f12")
+                nm = it.get("f14") or ""
+                if tag == "con" and nm in SKIP_CON:
+                    continue
                 if code and code not in seen:
                     seen.add(code)
-                    out.append((code, it.get("f14"), tag))
+                    out.append((code, nm, tag))
             total = data.get("total") or 0
             if not diff or pn * 100 >= total:
                 break

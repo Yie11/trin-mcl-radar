@@ -429,8 +429,7 @@ td.dn { color: #35d07f; }
 }
 .heat-cols { font-size: 10px; color: #6f7b8b; padding: 0 4px 4px; }
 .heat-cols span:nth-child(3), .heat-cols span:nth-child(4) { text-align: right; }
-.heat-list { max-height: none; }
-.heat-list.all { max-height: 430px; overflow-y: auto; }
+.heat-list { max-height: 380px; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
 .heat-row {
   position: relative; padding: 6px 4px 8px; border-radius: 6px;
   cursor: pointer; font-size: 11px; color: #c3cdda;
@@ -439,6 +438,17 @@ td.dn { color: #35d07f; }
 .heat-row.on { background: rgba(77, 141, 255, .14); }
 .heat-rank { font-size: 10px; color: #6f7b8b; }
 .heat-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.heat-kind {
+  font-style: normal;
+  font-size: 9px;
+  color: #6f7b8b;
+  border: 1px solid #29333f;
+  border-radius: 4px;
+  padding: 0 3px;
+  margin-left: 4px;
+  vertical-align: 1px;
+}
+.heat-kind.con { color: #b79a5a; border-color: #3d3423; }
 .heat-name em { font-style: normal; font-size: 10px; margin-left: 4px; }
 .heat-name em.up, .heat-flow.up, .heat-r.up { color: #ff6b6b; }
 .heat-name em.dn, .heat-flow.dn, .heat-r.dn { color: #35c48a; }
