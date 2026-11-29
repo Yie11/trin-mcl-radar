@@ -294,6 +294,7 @@
   /* ---------------- 板块资金流（懒加载 data/sectors.js） ---------------- */
   var SEC = window.SECTOR_DATA || null;
   var SEC_CODE = null;
+  var SEC_KIND = "all"; // all / ind（行业）/ con（概念）
   var secLoading = false;
 
   function esc(s) {
@@ -318,6 +319,13 @@
     for (var i = 0; i < list.length; i++) if (list[i].c === code) return list[i];
     return list[0];
   }
+  function secKindOf(s) { return s.k || "ind"; }
+  function secPool() {
+    return SEC.list.filter(function (s) {
+      return SEC_KIND === "all" || secKindOf(s) === SEC_KIND;
+    });
+  }
+  function secKindTag(s) { return secKindOf(s) === "con" ? "概念" : "行业"; }
 
   function secBrief(s, off) {
     off = off || 0;
@@ -740,14 +748,14 @@
     if (!box || !SEC || !SEC.list || !SEC.list.length) return;
     var last = SEC.dates.length - 1;
     var key = HEAT_KEY === "f" ? "f" : (HEAT_KEY === "f5" ? "f5" : "d");
-    var arr = SEC.list.map(function (s) { return { s: s, k: heatKey(s, key, last) }; })
+    var arr = secPool().map(function (s) { return { s: s, k: heatKey(s, key, last) }; })
       .filter(function (o) { return o.k !== null && o.k !== undefined; });
     arr.sort(function (a, b) { return b.k - a.k; });
     var maxAbs = 1;
     if (key === "f5") {
       arr.forEach(function (o) { var v = Math.abs(o.k || 0); if (v > maxAbs) maxAbs = v; });
     } else {
-      SEC.list.forEach(function (s) {
+      secPool().forEach(function (s) {
         var v = Math.abs(s.f[last] || 0);
         if (v > maxAbs) maxAbs = v;
       });
@@ -783,6 +791,8 @@
     var off = Math.max(0, SEC.dates.length - RANGE);
     var st = secState(off);
     var s = secFind(SEC_CODE);
+    // 当前板块被「行业/概念」筛选挡住时，自动跳到该分类里的第一个
+    if (SEC_KIND !== "all" && secKindOf(s) !== SEC_KIND) s = secPool()[0] || s;
     SEC_CODE = s.c;
     drawSecCmp(s, st);
     drawSecFlow(s, st);
@@ -797,8 +807,10 @@
   function fillSectorSelect() {
     var sel = $("sector-select");
     if (!sel || !SEC) return;
-    sel.innerHTML = SEC.list.map(function (s) {
-      return '<option value="' + s.c + '">' + esc(s.n) + " " + flowText(s.f[s.f.length - 1]) + "</option>";
+    var pool = secPool();
+    sel.innerHTML = pool.map(function (s) {
+      return '<option value="' + s.c + '">' + esc(s.n) + "（" + secKindTag(s) + "）" +
+        flowText(s.f[s.f.length - 1]) + "</option>";
     }).join("");
     sel.value = SEC_CODE;
     var quick = $("sec-quick");
@@ -810,9 +822,41 @@
     }
   }
 
+  function renderHits(q) {
+    var box = $("sec-hits");
+    if (!box || !SEC) return;
+    q = (q || "").trim();
+    if (!q) { box.hidden = true; box.innerHTML = ""; return; }
+    var key = q.toUpperCase();
+    var hits = secPool().filter(function (s) {
+      return s.n.indexOf(q) >= 0 || s.c.toUpperCase() === key;
+    });
+    if (!hits.length) {
+      box.hidden = false;
+      box.innerHTML = '<span class="empty">没找到「' + esc(q) + '」，换个词试试</span>';
+      return;
+    }
+    // 名称以关键字开头的排前面，其次按当日净流入绝对值
+    hits.sort(function (a, b) {
+      var pa = a.n.indexOf(q) === 0 ? 0 : 1, pb = b.n.indexOf(q) === 0 ? 0 : 1;
+      if (pa !== pb) return pa - pb;
+      return Math.abs(b.f[b.f.length - 1] || 0) - Math.abs(a.f[a.f.length - 1] || 0);
+    });
+    box.hidden = false;
+    box.innerHTML = hits.slice(0, 18).map(function (s) {
+      return '<button class="chip' + (s.c === SEC_CODE ? " on" : "") + '" data-code="' + s.c + '">' +
+        esc(s.n) + '<em>' + secKindTag(s) + " " + flowText(s.f[s.f.length - 1]) + "</em></button>";
+    }).join("");
+  }
+
   function initSectors() {
     if (secLoading) return;
     if (!document.body) return;
+    if (!SEC_CODE && SEC && SEC.list && SEC.list.length) {
+      // 默认选第一个行业板块，避免一进来就停在「融资融券」这种概念榜上
+      var ind = SEC.list.filter(function (s) { return secKindOf(s) === "ind"; })[0];
+      SEC_CODE = (ind || SEC.list[0]).c;
+    }
     if (SEC) {
       fillSectorSelect();
       renderSector();
@@ -848,6 +892,7 @@
           });
         }
         renderSector();
+        renderHits(($("sec-search") || {}).value);
       });
     }
     var quick = $("sec-quick");
@@ -859,6 +904,38 @@
         Array.prototype.forEach.call(quick.children, function (x) { x.classList.remove("on"); });
         b.classList.add("on");
         renderSector();
+        renderHits(($("sec-search") || {}).value);
+      });
+    }
+    var se = $("sec-search");
+    if (se) {
+      se.addEventListener("input", function () { renderHits(this.value); });
+      se.addEventListener("search", function () { renderHits(this.value); });
+    }
+    var kind = $("sec-kind");
+    if (kind) {
+      kind.addEventListener("click", function (e) {
+        var b = e.target.closest("button");
+        if (!b) return;
+        SEC_KIND = b.getAttribute("data-k") || "all";
+        Array.prototype.forEach.call(kind.children, function (x) {
+          x.classList.toggle("on", x === b);
+        });
+        fillSectorSelect();
+        renderSector();
+        renderHits(($("sec-search") || {}).value);
+      });
+    }
+    var hits = $("sec-hits");
+    if (hits) {
+      hits.addEventListener("click", function (e) {
+        var b = e.target.closest("button");
+        if (!b) return;
+        SEC_CODE = b.getAttribute("data-code");
+        renderSector();
+        var sel = $("sector-select");
+        if (sel) sel.value = SEC_CODE;
+        renderHits(($("sec-search") || {}).value);
       });
     }
     var heat = $("sec-heat");

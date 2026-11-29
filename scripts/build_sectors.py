@@ -24,7 +24,7 @@ ROOT = core.ROOT
 CACHE_DIR = os.path.join(ROOT, "data", "seccache")
 
 SECTOR_LIST = ("https://push2.eastmoney.com/api/qt/clist/get?pn={pn}&pz=100&po=1&np=1"
-               "&fltt=2&invt=2&fid=f62&fs=m:90+t:2&fields=f12,f14,f62")
+               "&fltt=2&invt=2&fid=f62&fs=m:90+t:{kind}&fields=f12,f14,f62")
 
 FFLOW = ("https://push2his.eastmoney.com/api/qt/stock/fflow/daykline/get"
          "?lmt={lmt}&klt=101&secid={secid}&fields1=f1,f2,f3,f7"
@@ -37,26 +37,32 @@ KLINE = ("https://push2his.eastmoney.com/api/qt/stock/kline/get?secid={secid}"
 INDEXES = [("1.000001", "沪市"), ("0.399106", "深市")]
 
 
+KINDS = [(2, "ind"), (3, "con")]  # 2=行业板块, 3=概念板块
+
+
 def fetch_sector_list(log=print):
-    """分页拉取，接口 pz 上限 100。"""
+    """分页拉取行业 + 概念板块，接口 pz 上限 100。"""
     out = []
     seen = set()
-    pn = 1
-    while True:
-        d = json.loads(core._get(SECTOR_LIST.format(pn=pn)))
-        data = d.get("data") or {}
-        diff = data.get("diff") or []
-        for it in diff:
-            code = it.get("f12")
-            if code and code not in seen:
-                seen.add(code)
-                out.append((code, it.get("f14")))
-        total = data.get("total") or 0
-        if not diff or pn * 100 >= total:
-            break
-        pn += 1
-        time.sleep(0.05)
-    log("板块列表: %d 个" % len(out))
+    for kind, tag in KINDS:
+        pn = 1
+        n0 = len(out)
+        while True:
+            d = json.loads(core._get(SECTOR_LIST.format(pn=pn, kind=kind)))
+            data = d.get("data") or {}
+            diff = data.get("diff") or []
+            for it in diff:
+                code = it.get("f12")
+                if code and code not in seen:
+                    seen.add(code)
+                    out.append((code, it.get("f14"), tag))
+            total = data.get("total") or 0
+            if not diff or pn * 100 >= total:
+                break
+            pn += 1
+            time.sleep(0.05)
+        log("  %s板块: %d 个" % ("行业" if tag == "ind" else "概念", len(out) - n0))
+    log("板块列表合计: %d 个" % len(out))
     return out
 
 
@@ -159,7 +165,7 @@ def build(days=90, workers=10, refresh=False, log=print):
     log("大盘: %d 个交易日 %s -> %s" % (len(dates), dates[0], dates[-1]))
 
     def work(item):
-        code, name = item
+        code, name, kind = item
         try:
             n, rows = cached_flow(code, lmt, log, refresh=refresh)
         except Exception as e:  # noqa: BLE001
@@ -180,7 +186,7 @@ def build(days=90, workers=10, refresh=False, log=print):
                 rt.append(round(r[2], 2))
         if sum(x is not None for x in rt) < max(20, len(dates) // 3):
             return None
-        return {"c": code, "n": n or name, "cl": cl, "f": fl, "r": rt}
+        return {"c": code, "n": n or name, "k": kind, "cl": cl, "f": fl, "r": rt}
 
     out = []
     done = 0
@@ -205,13 +211,14 @@ def build(days=90, workers=10, refresh=False, log=print):
         s["last"] = s["f"][-1] if s["f"] else None
 
     out.sort(key=lambda x: (x.get("last") is None, -(x.get("last") or 0)))
+    n_ind = sum(1 for s in out if s.get("k") == "ind")
     payload = {
         "meta": {
             "asOf": dates[-1],
             "generatedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
             "days": len(dates),
             "source": "东方财富公开行情",
-            "universe": "东财行业板块（一级+二级）",
+            "universe": "东财行业板块 + 概念板块（ind=%d, con=%d）" % (n_ind, len(out) - n_ind),
             "note": "净占比 = 主力净流入 / 成交额；R = 板块净占比 - 大盘净占比",
         },
         "dates": dates,
