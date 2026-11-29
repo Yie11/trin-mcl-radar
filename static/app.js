@@ -339,6 +339,14 @@
     } else {
       txt += " 近 " + SEC.dates.length + " 个交易日内 R 没有上穿 0 轴。";
     }
+    // 价格口径：资金转强 ≠ 价格已经跑赢，两个口径分开说清楚
+    var cl0 = null, k0;
+    for (k0 = 0; k0 < s.cl.length; k0++) if (s.cl[k0] !== null) { cl0 = s.cl[k0]; break; }
+    var clL = s.cl[last], m0 = SEC.mkt.c[0], mL = SEC.mkt.c[last];
+    if (cl0 && clL && m0 && mL) {
+      var excess = ((clL / cl0 - 1) - (mL / m0 - 1)) * 100;
+      txt += " 区间累计超额 <b>" + signed(excess, 1) + "%</b>（价格口径）。";
+    }
     var f5 = 0, n5 = 0;
     for (var j = Math.max(0, last - 4); j <= last; j++) {
       var v5 = s.f[j];
@@ -359,6 +367,15 @@
     if (!baseS || !baseM) return;
     var sc = cl.map(function (v) { return v === null ? null : +(100 * v / baseS).toFixed(2); });
     var mc = st.mktC.map(function (v) { return v === null ? null : +(100 * v / baseM).toFixed(2); });
+    // 累计超额（价格口径）= 板块区间涨幅 − 上证区间涨幅，>0 说明这段时间板块跑赢大盘
+    var ex = sc.map(function (v, k) {
+      if (v === null || mc[k] === null) return null;
+      return +(v - mc[k]).toFixed(2);
+    });
+    function pctAt(arr, k) {
+      if (k <= 0 || arr[k] === null || arr[k - 1] === null) return null;
+      return (arr[k] / arr[k - 1] - 1) * 100;
+    }
 
     c.setOption({
       grid: baseGrid(),
@@ -367,17 +384,28 @@
         textStyle: { color: "#e8eef6", fontSize: 11 },
         formatter: function (ps) {
           var k = ps[0].dataIndex;
-          return st.dates[k] + "<br/>" + esc(s.n) + " <b>" + num(sc[k], 1) + "</b>（" + num(cl[k], 2) + "）<br/>" +
-                 "上证 <b>" + num(mc[k], 1) + "</b>（" + num(st.mktC[k], 2) + "）";
+          var ds = pctAt(cl, k), dm = pctAt(st.mktC, k);
+          return st.dates[k] + "<br/>" + esc(s.n) + " <b>" + num(sc[k], 1) + "</b>（" + num(cl[k], 2) + "，" +
+                 (ds === null ? "--" : signed(ds, 2) + "%") + "）<br/>" +
+                 "上证 <b>" + num(mc[k], 1) + "</b>（" + num(st.mktC[k], 2) + "，" +
+                 (dm === null ? "--" : signed(dm, 2) + "%") + "）<br/>" +
+                 "累计超额 <b>" + signed(ex[k], 1) + "</b>%";
         }
       },
       axisPointer: { lineStyle: { color: "rgba(255,255,255,.18)" } },
       xAxis: axisCat(st.dates),
-      yAxis: {
-        type: "value", scale: true,
-        splitLine: { lineStyle: { color: C.split } },
-        axisLabel: { color: C.txt, fontSize: 9 }
-      },
+      yAxis: [
+        {
+          type: "value", scale: true,
+          splitLine: { lineStyle: { color: C.split } },
+          axisLabel: { color: C.txt, fontSize: 9 }
+        },
+        {
+          type: "value", scale: true,
+          splitLine: { show: false },
+          axisLabel: { color: C.yellow, fontSize: 9, formatter: "{value}%" }
+        }
+      ],
       series: [
         {
           name: s.n, type: "line", smooth: false, symbol: "none",
@@ -390,6 +418,16 @@
           lineStyle: { color: "rgba(255,255,255,.38)", width: 1.4, type: "dashed" },
           itemStyle: { color: "rgba(255,255,255,.38)" },
           data: mc
+        },
+        {
+          name: "累计超额", type: "line", yAxisIndex: 1, smooth: true, symbol: "none",
+          lineStyle: { color: C.yellow, width: 1.3, opacity: .9 },
+          itemStyle: { color: C.yellow },
+          data: ex,
+          markLine: {
+            silent: true, symbol: "none",
+            data: [{ yAxis: 0, lineStyle: { color: "rgba(255,255,255,.16)", type: "dashed", width: 1 }, label: { show: false } }]
+          }
         }
       ]
     }, true);
@@ -444,9 +482,13 @@
         textStyle: { color: "#e8eef6", fontSize: 11 },
         formatter: function (ps) {
           var k = ps[0].dataIndex;
+          var ds = (k > 0 && s.cl[k] !== null && s.cl[k - 1] !== null) ? (s.cl[k] / s.cl[k - 1] - 1) * 100 : null;
+          var dm = (k > 0 && st.mktC[k] !== null && st.mktC[k - 1] !== null) ? (st.mktC[k] / st.mktC[k - 1] - 1) * 100 : null;
           return st.dates[k] + "<br/>R <b>" + signed(R[k], 2) + "</b>（60 日 z " + signed(Z[k], 2) + "）<br/>" +
                  "板块净流入 " + flowText(F[k]) + "<br/>" +
-                 "板块净占比 " + num(s.r.slice(st.off)[k], 2) + "% · 大盘 " + num(st.mktR[k], 2) + "%";
+                 "板块净占比 " + num(s.r.slice(st.off)[k], 2) + "% · 大盘 " + num(st.mktR[k], 2) + "%<br/>" +
+                 "当日涨跌 " + (ds === null ? "--" : signed(ds, 2) + "%") + " vs 上证 " +
+                 (dm === null ? "--" : signed(dm, 2) + "%");
         }
       },
       axisPointer: { lineStyle: { color: "rgba(255,255,255,.18)" } },
