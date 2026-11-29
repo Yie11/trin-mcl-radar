@@ -245,7 +245,7 @@ def build(days=90, workers=10, refresh=False, log=print):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--days", type=int, default=90)
+    ap.add_argument("--days", type=int, default=60)
     ap.add_argument("--workers", type=int, default=10)
     ap.add_argument("--refresh", action="store_true")
     ap.add_argument("--out", default=os.path.join(ROOT, "data", "sectors.js"))

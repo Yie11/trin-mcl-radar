@@ -41,7 +41,7 @@ jobs:
 
       - name: 板块资金流
         continue-on-error: true
-        run: python scripts/build_sectors.py --days 90 --workers 12
+        run: python scripts/build_sectors.py --days 60 --workers 12
 
       - name: 期权 PCR
         continue-on-error: true
