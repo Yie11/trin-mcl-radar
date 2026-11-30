@@ -5,6 +5,11 @@ on:
     # UTC 07:30 = 北京时间 15:30（主），08:30 = 16:30（补跑，防止第一次排队太晚或接口抽风）
     - cron: "30 7 * * 1-5"
     - cron: "30 8 * * 1-5"
+  # 兜底：代码一变动就顺手跑一次数据（data/ 的自动提交不算，避免循环）
+  push:
+    branches: [main]
+    paths-ignore:
+      - "data/**"
   workflow_dispatch:
     inputs:
       mode:
