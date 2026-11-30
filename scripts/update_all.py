@@ -19,7 +19,7 @@ PY = sys.executable
 
 STEPS = [
     ("宽度 TRIN/MCL", ["scripts/daily_update.py"], 300),
-    ("板块资金流", ["scripts/build_sectors.py", "--days", "90", "--workers", "10"], 600),
+    ("板块资金流", ["scripts/sectors_daily.py"], 300),
     ("期权 PCR", ["scripts/build_pcr.py"], 600),
     ("资金分层", ["scripts/build_flow.py"], 300),
     ("席位持仓", ["scripts/build_seats.py", "--days", "90"], 900),
