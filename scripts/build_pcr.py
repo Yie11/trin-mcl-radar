@@ -12,6 +12,7 @@
 import os
 import json
 import gzip
+import http.client
 import time
 import datetime as dt
 import urllib.request
@@ -43,14 +44,30 @@ def _num(v):
         return 0.0
 
 
+def _open(url, timeout=20, method="GET", body=None, headers=None):
+    """用 http.client 发请求，支持 EM_SOURCE_IP 指定出口网卡（热点兜底）。"""
+    u = urllib.parse.urlsplit(url)
+    src = os.environ.get("EM_SOURCE_IP", "").strip()
+    cls = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
+    kw = {"source_address": (src, 0)} if src else {}
+    c = cls(u.netloc, timeout=timeout, **kw)
+    path = u.path + ("?" + u.query if u.query else "")
+    try:
+        c.request(method, path, body=body, headers=headers or {})
+        r = c.getresponse()
+        return r.read().decode("utf-8", "replace")
+    finally:
+        try:
+            c.close()
+        except Exception:  # noqa: BLE001
+            pass
+
+
 def http_post(url, body, headers, timeout=20, retries=2):
-    data = body.encode("utf-8")
     last = None
     for i in range(retries + 1):
         try:
-            req = urllib.request.Request(url, data=data, headers=headers, method="POST")
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                return r.read().decode("utf-8", "replace")
+            return _open(url, timeout, "POST", body.encode("utf-8"), headers)
         except Exception as e:  # noqa: BLE001
             last = e
             time.sleep(0.6 + i)
@@ -61,9 +78,7 @@ def http_get(url, headers, timeout=20, retries=2):
     last = None
     for i in range(retries + 1):
         try:
-            req = urllib.request.Request(url, headers=headers)
-            with urllib.request.urlopen(req, timeout=timeout) as r:
-                return r.read().decode("utf-8", "replace")
+            return _open(url, timeout, "GET", None, headers)
         except Exception as e:  # noqa: BLE001
             last = e
             time.sleep(0.6 + i)

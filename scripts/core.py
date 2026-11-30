@@ -92,7 +92,12 @@ def _get(url, referer=REFERER, timeout=20, retries=5):
         try:
             if conn is None:
                 cls = http.client.HTTPSConnection if u.scheme == "https" else http.client.HTTPConnection
-                conn = cls(host, timeout=timeout)
+                src = os.environ.get("EM_SOURCE_IP", "").strip()
+                if src:
+                    # 指定出口网卡（例如被东财封了宽带 IP 时，绑手机热点的地址）
+                    conn = cls(host, timeout=timeout, source_address=(src, 0))
+                else:
+                    conn = cls(host, timeout=timeout)
                 _store()[key] = conn
             conn.request("GET", path, headers=headers)
             r = conn.getresponse()
