@@ -1,4 +1,4 @@
-/* A股宽度雷达 · 前端渲染 */
+﻿/* A股宽度雷达 · 前端渲染 */
 (function () {
   "use strict";
 
@@ -295,6 +295,14 @@
   var SEC = window.SECTOR_DATA || null;
   var SEC_CODE = null;
   var SEC_KIND = "ind"; // all / ind（行业）/ con（概念）
+
+  // 数据文件的缓存版本号：用最新交易日，数据一更新 URL 就变，避免手机拿到旧的 js
+  function dataVer() {
+    if (DATA && DATA.days && DATA.days.length) {
+      return String(DATA.days[DATA.days.length - 1].date).replace(/-/g, "");
+    }
+    return "1";
+  }
   var secLoading = false;
 
   function esc(s) {
@@ -856,7 +864,7 @@
     }
     secLoading = true;
     var s = document.createElement("script");
-    s.src = "data/sectors.js?v=1";
+    s.src = "data/sectors.js?d=" + dataVer();
     s.async = true;
     s.onload = function () {
       SEC = window.SECTOR_DATA || null;
@@ -1076,7 +1084,7 @@
     if (PCR) { renderPCR(); return; }
     pcrLoading = true;
     var s = document.createElement('script');
-    s.src = 'data/pcr.js?v=1';
+    s.src = 'data/pcr.js?d=' + dataVer();
     s.async = true;
     s.onload = function () {
       PCR = window.PCR_DATA || null;
@@ -1192,7 +1200,7 @@
     if (FLOW) { renderFlow(); return; }
     flowLoading = true;
     var s = document.createElement('script');
-    s.src = 'data/flow.js?v=1';
+    s.src = 'data/flow.js?d=' + dataVer();
     s.async = true;
     s.onload = function () {
       FLOW = window.FLOW_DATA || null;
@@ -1296,7 +1304,7 @@
     if (!document.body || !document.getElementById("seats-box")) return;
     if (!window.SEATS_DATA) {
       var s = document.createElement("script");
-      s.src = "data/seats.js?v=1";
+      s.src = "data/seats.js?d=" + dataVer();
       s.onload = function () { SEATS = window.SEATS_DATA; renderSeats(); };
       document.body.appendChild(s);
     } else {
@@ -1371,7 +1379,7 @@
     if (!document.body || !document.getElementById("basis-box")) return;
     if (!window.BASIS_DATA) {
       var s = document.createElement("script");
-      s.src = "data/basis.js?v=1";
+      s.src = "data/basis.js?d=" + dataVer();
       s.onload = function () { BASIS = window.BASIS_DATA; renderBasis(); };
       document.body.appendChild(s);
     } else {
@@ -1571,7 +1579,7 @@
     if (!document.body || !document.getElementById("rates-box")) return;
     if (!window.RATES_DATA) {
       var s = document.createElement("script");
-      s.src = "data/rates.js?v=1";
+      s.src = "data/rates.js?d=" + dataVer();
       s.onload = function () { RATES = window.RATES_DATA; renderRates(); };
       document.body.appendChild(s);
     } else {
