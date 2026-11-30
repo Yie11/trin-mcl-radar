@@ -313,6 +313,13 @@
 <script src="vendor/echarts.min.js"></script>
 <script src="data/history.js"></script>
 <script src="data/turnover.js"></script>
-<script src="static/app.js"></script>
+<script>
+// app.js 带时间戳加载：每次打开都拿最新代码，绕开手机浏览器的强缓存
+(function () {
+  var s = document.createElement("script");
+  s.src = "static/app.js?v=" + Math.floor(Date.now() / 60000);
+  document.body.appendChild(s);
+})();
+</script>
 </body>
 </html>
