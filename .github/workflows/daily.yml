@@ -1,14 +1,9 @@
 name: 每日更新数据
 
 on:
-  schedule:
-    # UTC 07:30 = 北京时间 15:30（主），08:30 = 16:30（补跑，防止第一次排队太晚或接口抽风）
-    - cron: "30 7 * * 1-5"
-    - cron: "30 8 * * 1-5"
-  push:
-    paths-ignore:
-      - "data/**"
-      - "ci.log"
+  # 说明：东财行情接口对 GitHub Actions 的机房 IP 返回 502，云端抓不到数据，
+  # 所以日常更新改由本机「任务计划程序」在交易日 15:35 跑 scripts\run_daily.bat。
+  # 这里只保留手动触发（Actions 页面 Run workflow）用于全量回补或排错。
   workflow_dispatch:
     inputs:
       mode:
