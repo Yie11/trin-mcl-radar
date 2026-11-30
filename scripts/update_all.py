@@ -25,6 +25,11 @@ STEPS = [
     ("席位持仓", ["scripts/build_seats.py", "--days", "90"], 900),
 ]
 
+# 东财被限流时的兜底：腾讯批量行情（口径已核对：11-30 涨4958/跌525 完全一致）
+FALLBACK = {
+    "宽度 TRIN/MCL": ["scripts/tencent_snapshot.py"],
+}
+
 
 def run(args, timeout):
     env = dict(os.environ)
@@ -58,6 +63,14 @@ def main():
         except subprocess.TimeoutExpired:
             code, sec, tail = -1, timeout, "超时"
         ok = code == 0
+        if not ok and name in FALLBACK:
+            print("    东财失败，改用腾讯数据源兜底 ...", flush=True)
+            try:
+                code2, sec2, tail2 = run(FALLBACK[name], timeout)
+            except subprocess.TimeoutExpired:
+                code2, sec2, tail2 = -1, timeout, "超时"
+            if code2 == 0:
+                ok, sec, tail = True, sec + sec2, "腾讯兜底：" + tail2
         print("    %s  %.1fs  %s" % ("OK" if ok else "FAIL", sec, tail), flush=True)
         results.append((name, ok, tail))
 
