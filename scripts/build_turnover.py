@@ -71,9 +71,36 @@ def pct_series(vals):
     return out
 
 
+TX = "https://qt.gtimg.cn/q="
+
+
+def fetch_tencent_latest(tx_code):
+    """腾讯实时行情里取 (日期, 成交额元)。同花顺日线当天常常还没刷，用这个补最新一天。"""
+    raw = core._get(TX + tx_code, referer="https://gu.qq.com/", timeout=15).decode("gbk", "replace")
+    if '"' not in raw:
+        return None, None
+    f = raw.split('"')[1].split("~")
+    if len(f) < 38:
+        return None, None
+    try:
+        t = f[30]
+        d = "%s-%s-%s" % (t[:4], t[4:6], t[6:8])
+        return d, float(f[37]) * 1e4  # 万元 -> 元
+    except (ValueError, IndexError):
+        return None, None
+
+
 def build(days=120):
     sh = dict(fetch_amount(IDX[0][1]))
     sz = dict(fetch_amount(IDX[1][1]))
+    # 同花顺落后时，用腾讯行情把最新一个交易日补上
+    for tx_code, series in (("sh000001", sh), ("sz399106", sz)):
+        try:
+            d, amt = fetch_tencent_latest(tx_code)
+        except Exception:  # noqa: BLE001
+            continue
+        if d and amt and d > (max(series) if series else ""):
+            series[d] = amt
     dates = sorted(set(sh) & set(sz))[-days:]
     amt_sh = [round(sh[d] / 1e8, 1) for d in dates]
     amt_sz = [round(sz[d] / 1e8, 1) for d in dates]

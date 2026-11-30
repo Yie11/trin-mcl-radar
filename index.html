@@ -311,14 +311,18 @@
 </div>
 
 <script src="vendor/echarts.min.js"></script>
-<script src="data/history.js"></script>
-<script src="data/turnover.js"></script>
 <script>
-// app.js 带时间戳加载：每次打开都拿最新代码，绕开手机浏览器的强缓存
+// 数据与代码都带时间戳加载：每次打开抓最新的，绕开手机浏览器强缓存
 (function () {
-  var s = document.createElement("script");
-  s.src = "static/app.js?v=" + Math.floor(Date.now() / 60000);
-  document.body.appendChild(s);
+  var v = "?v=" + Math.floor(Date.now() / 60000);
+  var files = ["data/history.js", "data/turnover.js", "static/app.js"];
+  (function next(i) {
+    if (i >= files.length) return;
+    var s = document.createElement("script");
+    s.src = files[i] + v;
+    s.onload = s.onerror = function () { next(i + 1); };
+    document.body.appendChild(s);
+  })(0);
 })();
 </script>
 </body>
