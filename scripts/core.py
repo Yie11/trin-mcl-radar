@@ -36,6 +36,23 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 _tls = threading.local()
 
+# 全局串行限流：东财对"短时间内大量请求"会做 IP 级连接拦截（RemoteDisconnected），
+# 表现为成片失联、且没有明确的解封时间。默认 1 秒一个请求 + 随机抖动，
+# 可用环境变量 EM_MIN_INTERVAL 调整（设 0 关闭）。
+MIN_INTERVAL = float(os.environ.get("EM_MIN_INTERVAL", "1.0"))
+_throttle_lock = threading.Lock()
+_last_req = [0.0]
+
+
+def _throttle():
+    if MIN_INTERVAL <= 0:
+        return
+    with _throttle_lock:
+        wait = _last_req[0] + MIN_INTERVAL - time.time()
+        if wait > 0:
+            time.sleep(wait + random.uniform(0, 0.25))
+        _last_req[0] = time.time()
+
 
 def _store():
     s = getattr(_tls, "conns", None)
@@ -70,6 +87,7 @@ def _get(url, referer=REFERER, timeout=20, retries=5):
     }
     last = None
     for i in range(retries):
+        _throttle()
         conn = _store().get(key)
         try:
             if conn is None:
