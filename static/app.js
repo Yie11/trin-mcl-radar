@@ -1580,6 +1580,66 @@
     }
   }
 
+  function drawTurnover() {
+    var T = window.TURNOVER_DATA;
+    var c = charts["chart-turn"] || mkChart("chart-turn");
+    if (!T || !c || !T.dates || !T.dates.length) return;
+    var n = Math.min(RANGE, T.dates.length);
+    var st = T.dates.length - n;
+    var dates = T.dates.slice(st);
+    var tt = T.total.slice(st), ts = T.sh.slice(st), tz = T.sz.slice(st);
+    var at = T.amt.total.slice(st), ash = T.amt.sh.slice(st), asz = T.amt.sz.slice(st);
+
+    c.setOption({
+      grid: { left: 40, right: 14, top: 26, bottom: 24 },
+      legend: {
+        top: 0, right: 0, itemWidth: 10, itemHeight: 8, itemGap: 10,
+        textStyle: { color: C.txt, fontSize: 9 },
+        data: ["总成交额", "上证", "深证"]
+      },
+      tooltip: {
+        trigger: "axis", backgroundColor: "rgba(18,24,32,.96)", borderColor: "#2a3542",
+        textStyle: { color: "#e8eef6", fontSize: 11 },
+        formatter: function (ps) {
+          var k = ps[0].dataIndex;
+          function one(name, pct, amt, col) {
+            return '<br/><span style="color:' + col + '">●</span> ' + name + " <b>" +
+              (pct === null ? "--" : signed(pct, 2) + "%") + "</b>　" + num(amt, 0) + " 亿";
+          }
+          return dates[k] +
+            one("总成交额", tt[k], at[k], C.blue) +
+            one("上证", ts[k], ash[k], C.green) +
+            one("深证", tz[k], asz[k], "#a855f7");
+        }
+      },
+      axisPointer: { lineStyle: { color: "rgba(255,255,255,.18)" } },
+      xAxis: axisCat(dates),
+      yAxis: {
+        type: "value", scale: true,
+        splitLine: { lineStyle: { color: C.split } },
+        axisLabel: { color: C.txt, fontSize: 9, formatter: "{value}%" }
+      },
+      series: [
+        {
+          name: "总成交额", type: "line", smooth: true, symbol: "circle", symbolSize: 4,
+          lineStyle: { color: C.blue, width: 2 }, itemStyle: { color: C.blue }, data: tt,
+          markLine: {
+            silent: true, symbol: "none",
+            data: [{ yAxis: 0, lineStyle: { color: "rgba(255,255,255,.32)", width: 1 }, label: { show: false } }]
+          }
+        },
+        {
+          name: "上证", type: "line", smooth: true, symbol: "none",
+          lineStyle: { color: C.green, width: 1.5 }, itemStyle: { color: C.green }, data: ts
+        },
+        {
+          name: "深证", type: "line", smooth: true, symbol: "none",
+          lineStyle: { color: "#a855f7", width: 1.5 }, itemStyle: { color: "#a855f7" }, data: tz
+        }
+      ]
+    }, true);
+  }
+
   function drawAll() {
     if (!DATA || !DATA.days || !DATA.days.length) return;
     var all = DATA.days;
@@ -1587,6 +1647,7 @@
     drawMain(slice);
     drawTrin(slice);
     drawMcl(slice);
+    drawTurnover();
     if (SEC) renderSector();
     if (PCR) renderPCR();
     if (SEATS) renderSeats();

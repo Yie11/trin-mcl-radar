@@ -56,6 +56,7 @@ jobs:
           step seats scripts/build_seats.py --days 90
           step basis scripts/build_basis.py --days 90
           step rates scripts/build_rates.py
+          step turn  scripts/build_turnover.py
           echo "=== 汇总 ===" >> ci.log
           grep -E "^==== " ci.log > ci.sum 2>/dev/null || true
           cat ci.sum >> ci.log && rm -f ci.sum

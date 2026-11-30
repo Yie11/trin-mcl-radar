@@ -19,6 +19,7 @@ PY = sys.executable
 
 STEPS = [
     ("宽度 TRIN/MCL", ["scripts/daily_update.py"], 300),
+    ("成交额相对值", ["scripts/build_turnover.py"], 120),
     ("板块资金流", ["scripts/sectors_daily.py"], 300),
     ("期权 PCR", ["scripts/build_pcr.py"], 600),
     ("资金分层", ["scripts/build_flow.py"], 300),
