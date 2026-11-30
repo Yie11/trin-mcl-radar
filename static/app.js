@@ -1,4 +1,4 @@
-﻿/* A股宽度雷达 · 前端渲染 */
+/* A股宽度雷达 · 前端渲染 */
 (function () {
   "use strict";
 
@@ -1701,14 +1701,22 @@
     $("refresh").addEventListener("click", function () {
       var btn = this;
       btn.classList.add("spin");
+      // 带随机参数重载：HTML、JS、数据全部重新下载，等于一次「清缓存刷新」
+      var hardReload = function () {
+        location.replace(location.pathname + "?r=" + Date.now());
+      };
+      var guard = setTimeout(hardReload, 2500); // 接口卡住时的兜底
       fetch("api/refresh", { method: "POST" })
         .then(function (r) { if (!r.ok) throw new Error("no api"); return r.json(); })
         .then(function (j) {
-          toast("已更新：" + (j.date || "") + " 涨" + j.up + " 跌" + j.down);
-          setTimeout(function () { location.reload(); }, 600);
+          clearTimeout(guard);
+          toast("已更新：" + (j.date || "") + " 涨" + j.up + " 跌" + j.down, 900);
+          setTimeout(hardReload, 800);
         })
         .catch(function () {
-          toast("静态页面：数据由仓库每日自动更新，重新打开即可");
+          clearTimeout(guard);
+          toast("正在重新加载最新数据…", 600);
+          setTimeout(hardReload, 300);
         })
         .then(function () { btn.classList.remove("spin"); });
     });
