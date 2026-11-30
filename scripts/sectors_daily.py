@@ -23,6 +23,7 @@ import core  # noqa: E402
 
 ROOT = core.ROOT
 OUT = os.path.join(ROOT, "data", "sectors.js")
+INDEX_OUT = os.path.join(ROOT, "data", "sectors_index.js")
 
 KINDS = [(2, "ind"), (3, "con")]
 SKIP_CON = {
@@ -112,6 +113,12 @@ def main():
     dates = list(p["dates"])
     last_date = dates[-1]
     today = time.strftime("%Y-%m-%d")
+    # 文件里为了省体积不再存 R 数组，这里先按 净占比 − 大盘净占比 补出来，后面 fill() 直接用
+    _mr = p["mkt"]["r"]
+    for _s in p["list"]:
+        if "d" not in _s:
+            _s["d"] = [None if (v is None or _mr[i] is None) else round(v - _mr[i], 2)
+                       for i, v in enumerate(_s["r"])]
 
     if not args.rebuild:
         boards = fetch_boards()
@@ -177,13 +184,34 @@ def main():
         print("dry-run：不写文件，最新日期 %s" % p["meta"]["asOf"])
         return
     tmp = OUT + ".tmp"
+    # R = 板块净占比 − 大盘净占比，前端能算，不必存第三组数组（省约 1/3 体积）
+    slim = {"meta": p["meta"], "dates": p["dates"], "mkt": p["mkt"],
+            "list": [{k: v for k, v in s.items() if k != "d"} for s in p["list"]]}
     with open(tmp, "w", encoding="utf-8") as f:
         f.write("window.SECTOR_DATA=")
-        json.dump(p, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump(slim, f, ensure_ascii=False, separators=(",", ":"))
         f.write(";")
     os.replace(tmp, OUT)
     print("已写入 %s（%d 板块 × %d 天，%.0f KB）"
-          % (OUT, len(p["list"]), len(p["dates"]), os.path.getsize(OUT) / 1024.0))
+          % (OUT, len(slim["list"]), len(slim["dates"]), os.path.getsize(OUT) / 1024.0))
+
+    # 轻量索引：只放列表/排序要用的「最后一天」数值，手机先拿它秒开列表，再后台加载完整序列
+    idx = {
+        "meta": p["meta"], "dates": p["dates"], "mkt": p["mkt"],
+        "list": [{
+            "c": s["c"], "n": s["n"], "k": s.get("k", "ind"),
+            "cl": s["cl"][-1], "cl2": s["cl"][-2] if len(s["cl"]) > 1 else None,
+            "f": s["f"][-1], "r": s["r"][-1], "d": s["d"][-1],
+            "f5": round(sum(x for x in s["f"][-5:] if x is not None), 2),
+        } for s in p["list"]],
+    }
+    tmp2 = INDEX_OUT + ".tmp"
+    with open(tmp2, "w", encoding="utf-8") as f:
+        f.write("window.SECTOR_INDEX=")
+        json.dump(idx, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(";")
+    os.replace(tmp2, INDEX_OUT)
+    print("已写入索引 %s（%.0f KB）" % (INDEX_OUT, os.path.getsize(INDEX_OUT) / 1024.0))
 
 
 if __name__ == "__main__":

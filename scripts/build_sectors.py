@@ -238,7 +238,8 @@ def build(days=90, workers=10, refresh=False, log=print):
         },
         "dates": dates,
         "mkt": {"c": mkt_close, "f": mkt_flow, "r": mkt_ratio},
-        "list": out,
+        # R 由前端用 板块净占比 − 大盘净占比 现算，不在文件里重复存一份
+        "list": [{k: v for k, v in s.items() if k != "d"} for s in out],
     }
     return payload
 
@@ -253,13 +254,32 @@ def main():
 
     payload = build(days=args.days, workers=args.workers, refresh=args.refresh)
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
+    slim = {"meta": payload["meta"], "dates": payload["dates"], "mkt": payload["mkt"],
+            "list": [{k: v for k, v in s.items() if k != "d"} for s in payload["list"]]}
     with open(args.out, "w", encoding="utf-8") as f:
         f.write("window.SECTOR_DATA=")
-        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump(slim, f, ensure_ascii=False, separators=(",", ":"))
         f.write(";")
     size = os.path.getsize(args.out) / 1024.0
-    print("已输出 %d 个板块 x %d 天 -> %s (%.0f KB)"
-          % (len(payload["list"]), len(payload["dates"]), args.out, size))
+
+    # 轻量索引：手机先拿它秒开板块列表（与 sectors_daily.py 保持一致）
+    idx_path = os.path.join(os.path.dirname(args.out), "sectors_index.js")
+    idx = {
+        "meta": payload["meta"], "dates": payload["dates"], "mkt": payload["mkt"],
+        "list": [{
+            "c": s["c"], "n": s["n"], "k": s.get("k", "ind"),
+            "cl": s["cl"][-1], "cl2": s["cl"][-2] if len(s["cl"]) > 1 else None,
+            "f": s["f"][-1], "r": s["r"][-1], "d": s["d"][-1],
+            "f5": round(sum(x for x in s["f"][-5:] if x is not None), 2),
+        } for s in payload["list"]],
+    }
+    with open(idx_path, "w", encoding="utf-8") as f:
+        f.write("window.SECTOR_INDEX=")
+        json.dump(idx, f, ensure_ascii=False, separators=(",", ":"))
+        f.write(";")
+    print("已输出 %d 个板块 x %d 天 -> %s (%.0f KB)，索引 %.0f KB"
+          % (len(slim["list"]), len(slim["dates"]), args.out, size,
+             os.path.getsize(idx_path) / 1024.0))
 
 
 if __name__ == "__main__":

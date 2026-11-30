@@ -291,10 +291,33 @@
     }, true);
   }
 
-  /* ---------------- 板块资金流（懒加载 data/sectors.js） ---------------- */
+  /* ---------------- 板块资金流（两段式：先索引后全量） ---------------- */
   var SEC = window.SECTOR_DATA || null;
+  var SECI = window.SECTOR_INDEX || null; // 轻量索引：只有最后一天的数值
   var SEC_CODE = null;
   var SEC_KIND = "ind"; // all / ind（行业）/ con（概念）
+
+  // 把索引项包装成「只有一天」的伪板块，列表/排序代码不用改就能复用
+  function indexItems() {
+    if (!SECI || !SECI.list) return [];
+    if (SECI._p) return SECI._p;
+    SECI._p = SECI.list.map(function (o) {
+      return {
+        c: o.c, n: o.n, k: o.k,
+        cl: [o.cl], cl2: o.cl2, f: [o.f], r: [o.r], d: [o.d], f5: o.f5, _idx: 1
+      };
+    });
+    return SECI._p;
+  }
+  function secSource() {
+    if (SEC && SEC.list && SEC.list.length) {
+      return { list: SEC.list, dates: SEC.dates, mkt: SEC.mkt, full: true };
+    }
+    if (SECI && SECI.list) {
+      return { list: indexItems(), dates: SECI.dates, mkt: SECI.mkt, full: false };
+    }
+    return { list: [], dates: [], mkt: { c: [], f: [], r: [] }, full: false };
+  }
 
   // 数据文件的缓存版本号：用最新交易日，数据一更新 URL 就变，避免手机拿到旧的 js
   function dataVer() {
@@ -328,8 +351,21 @@
     return list[0];
   }
   function secKindOf(s) { return s.k || "ind"; }
+  // 文件里不再存 R 数组（省 1/3 体积），这里用 板块净占比 − 大盘净占比 现算
+  function hydrateSEC() {
+    if (!SEC || !SEC.list || !SEC.mkt || !SEC.mkt.r) return;
+    var mr = SEC.mkt.r;
+    SEC.list.forEach(function (s) {
+      if (s.d) return;
+      s.d = (s.r || []).map(function (v, i) {
+        var m = mr[i];
+        return (v === null || v === undefined || m === null || m === undefined)
+          ? null : Math.round((v - m) * 100) / 100;
+      });
+    });
+  }
   function secPool() {
-    return SEC.list.filter(function (s) {
+    return secSource().list.filter(function (s) {
       return SEC_KIND === "all" || secKindOf(s) === SEC_KIND;
     });
   }
@@ -717,15 +753,21 @@
   var HEAT_ALL = false;
 
   function heatChg(s) {
+    if (s.cl.length < 2) {
+      // 索引里只有一天，用 cl2（前一日收盘）算涨跌幅
+      if (s.cl[0] === null || s.cl[0] === undefined || s.cl2 === null || s.cl2 === undefined) return null;
+      return (s.cl[0] / s.cl2 - 1) * 100;
+    }
     var i = s.cl.length - 1;
     while (i > 0 && (s.cl[i] === null || s.cl[i - 1] === null)) i--;
     if (i <= 0) return null;
     return (s.cl[i] / s.cl[i - 1] - 1) * 100;
   }
 
-  function heatKey(s, key, last) {
+  function heatKey(s, key) {
     if (key === "f5") {
-      var sum = 0, n = 0;
+      if (s.f5 !== undefined && s.f5 !== null) return s.f5;
+      var sum = 0, n = 0, last = s.f.length - 1;
       for (var i = Math.max(0, last - 4); i <= last; i++) {
         var v = s.f[i];
         if (v === null || v === undefined) continue;
@@ -733,12 +775,14 @@
       }
       return n >= 3 ? sum : null;
     }
-    return key === "f" ? s.f[last] : s.d[last];
+    var j = s.f.length - 1;
+    return key === "f" ? s.f[j] : s.d[j];
   }
 
-  function heatRow(s, rank, maxAbs, key, last) {
-    var rv = s.d[last], chg = heatChg(s);
-    var fv = key === "f5" ? heatKey(s, "f5", last) : s.f[last];
+  function heatRow(s, rank, maxAbs, key) {
+    var j = s.f.length - 1;
+    var rv = s.d[j], chg = heatChg(s);
+    var fv = key === "f5" ? heatKey(s, "f5") : s.f[j];
     var w = Math.min(100, Math.round(Math.abs(fv || 0) / maxAbs * 100));
     var chgTxt = chg === null ? "" : '<em class="' + (chg >= 0 ? "up" : "dn") + '">' +
       (chg >= 0 ? "+" : "") + chg.toFixed(1) + "%</em>";
@@ -756,23 +800,25 @@
 
   function renderHeat() {
     var box = $("sec-heat");
-    if (!box || !SEC || !SEC.list || !SEC.list.length) return;
-    var last = SEC.dates.length - 1;
+    var src = secSource();
+    if (!box || !src.list.length) return;
     var key = HEAT_KEY === "f" ? "f" : (HEAT_KEY === "f5" ? "f5" : "d");
-    var arr = secPool().map(function (s) { return { s: s, k: heatKey(s, key, last) }; })
+    var arr = src.list.filter(function (s) {
+      return SEC_KIND === "all" || secKindOf(s) === SEC_KIND;
+    }).map(function (s) { return { s: s, k: heatKey(s, key) }; })
       .filter(function (o) { return o.k !== null && o.k !== undefined; });
     arr.sort(function (a, b) { return b.k - a.k; });
     var maxAbs = 1;
     if (key === "f5") {
       arr.forEach(function (o) { var v = Math.abs(o.k || 0); if (v > maxAbs) maxAbs = v; });
     } else {
-      secPool().forEach(function (s) {
-        var v = Math.abs(s.f[last] || 0);
+      arr.forEach(function (o) {
+        var v = Math.abs(o.s.f[o.s.f.length - 1] || 0);
         if (v > maxAbs) maxAbs = v;
       });
     }
     var rows = [];
-    arr.forEach(function (o, i) { rows.push(heatRow(o.s, i + 1, maxAbs, key, last)); });
+    arr.forEach(function (o, i) { rows.push(heatRow(o.s, i + 1, maxAbs, key)); });
     box.innerHTML = rows.join("");
     var tabs = $("sec-heat-tabs");
     if (tabs) {
@@ -787,7 +833,13 @@
   }
 
   function renderSector() {
-    if (!SEC || !SEC.list || !SEC.list.length) return;
+    var src = secSource();
+    if (!src.list.length) return;
+    if (!src.full) {
+      // 索引已到、完整序列还在下载：先把列表和标题显示出来
+      $("sec-asof").textContent = "截至 " + (src.dates[src.dates.length - 1] || "") + " · " + src.list.length + " 板块 · 图表加载中…";
+      return;
+    }
     var off = Math.max(0, SEC.dates.length - RANGE);
     var st = secState(off);
     var s = secFind(SEC_CODE);
@@ -849,35 +901,66 @@
     }).join("");
   }
 
+  function loadScript(src, cb) {
+    var s = document.createElement("script");
+    s.src = src;
+    s.async = true;
+    s.onload = function () { cb(null); };
+    s.onerror = function () { cb(new Error("load fail: " + src)); };
+    document.body.appendChild(s);
+  }
+
+  function renderSectorUI() {
+    fillSectorSelect();
+    renderHeat();
+    renderSector();
+    var q = $("sec-search");
+    if (q && q.value) renderHits(q.value);
+  }
+
   function initSectors() {
     if (secLoading) return;
     if (!document.body) return;
-    if (!SEC_CODE && SEC && SEC.list && SEC.list.length) {
-      // 默认选第一个行业板块，避免一进来就停在「融资融券」这种概念榜上
-      var ind = SEC.list.filter(function (s) { return secKindOf(s) === "ind"; })[0];
-      SEC_CODE = (ind || SEC.list[0]).c;
-    }
     if (SEC) {
-      fillSectorSelect();
-      renderSector();
+      hydrateSEC();
+      if (!SEC_CODE) {
+        var ind0 = SEC.list.filter(function (s) { return secKindOf(s) === "ind"; })[0];
+        SEC_CODE = (ind0 || SEC.list[0]).c;
+      }
+      renderSectorUI();
       return;
     }
     secLoading = true;
-    var s = document.createElement("script");
-    s.src = "data/sectors.js?d=" + dataVer();
-    s.async = true;
-    s.onload = function () {
-      SEC = window.SECTOR_DATA || null;
-      secLoading = false;
-      if (!SEC) { $("sec-brief").textContent = "板块数据为空，请运行 scripts/build_sectors.py"; return; }
-      fillSectorSelect();
-      renderSector();
-    };
-    s.onerror = function () {
-      secLoading = false;
-      $("sec-brief").textContent = "板块数据加载失败（data/sectors.js），刷新重试";
-    };
-    document.body.appendChild(s);
+    var ver = "?d=" + dataVer();
+
+    // 第一段：轻量索引（几十 KB），先把板块列表和热力榜铺出来
+    loadScript("data/sectors_index.js" + ver, function (err) {
+      SECI = window.SECTOR_INDEX || null;
+      if (!SEC_CODE && SECI && SECI.list && SECI.list.length) {
+        var ind = SECI.list.filter(function (s) { return (s.k || "ind") === "ind"; })[0];
+        SEC_CODE = (ind || SECI.list[0]).c;
+      }
+      if (SECI) renderSectorUI();
+
+      // 第二段：完整 60 天序列，到了再画图
+      loadScript("data/sectors.js" + ver, function (err2) {
+        secLoading = false;
+        SEC = window.SECTOR_DATA || null;
+        if (!SEC) {
+          if ($("sec-brief")) {
+            $("sec-brief").textContent = err || err2
+              ? "板块数据加载失败，下拉刷新重试" : "板块数据为空，请运行 scripts/build_sectors.py";
+          }
+          return;
+        }
+        hydrateSEC();
+        if (!SEC_CODE) {
+          var ind2 = SEC.list.filter(function (s) { return secKindOf(s) === "ind"; })[0];
+          SEC_CODE = (ind2 || SEC.list[0]).c;
+        }
+        renderSectorUI();
+      });
+    });
   }
 
   function bindSectors() {
@@ -1751,3 +1834,4 @@
     boot();
   }
 })();
+
