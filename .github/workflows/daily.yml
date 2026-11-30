@@ -71,9 +71,11 @@ jobs:
         continue-on-error: true
         run: python scripts/build_basis.py --days 90
       - name: 更新资金价格
+        continue-on-error: true
         run: python scripts/build_rates.py
 
       - name: 提交数据
+        if: always()
         run: |
           git config user.name "breadth-bot"
           git config user.email "breadth-bot@users.noreply.github.com"

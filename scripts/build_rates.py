@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """资金价格（利率）→ data/rates.js
 
 数据源：
@@ -8,8 +8,11 @@
 import io
 import json
 import os
+import sys
 import time
-import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import core  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "rates.js")
@@ -18,9 +21,8 @@ DAYS = 90
 
 
 def _get(url, ref="https://data.eastmoney.com/"):
-    req = urllib.request.Request(url, headers={"User-Agent": UA, "Referer": ref})
-    with urllib.request.urlopen(req, timeout=25) as r:
-        return r.read().decode("utf-8", "ignore")
+    """走 core 的统一入口：连接复用 + 限流 + 重试。"""
+    return core._get(url, referer=ref).decode("utf-8", "ignore")
 
 
 def kline(secid, n=140):
