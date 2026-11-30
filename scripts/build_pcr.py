@@ -103,25 +103,49 @@ def fetch_day(day):
     return (obj.get("pageHelp") or {}).get("data") or []
 
 
-def fetch_hs300():
-    q = {
-        "secid": "1.000300",
-        "fields1": "f1,f2,f3,f4,f5,f6",
-        "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61",
-        "klt": "101",
-        "fqt": "1",
-        "end": "20500101",
-        "lmt": str(DAYS + 20),
-    }
-    url = EM_KLINE + "?" + urllib.parse.urlencode(q)
-    txt = http_get(url, {"User-Agent": UA, "Referer": "https://quote.eastmoney.com/"})
+def fetch_hs300_tencent():
+    """腾讯兜底：沪深300 日线收盘（东财被封时用）。"""
+    url = ("https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh000300,day,,,%d,qfq"
+           % (DAYS + 20))
+    txt = http_get(url, {"User-Agent": UA, "Referer": "https://gu.qq.com/"})
     obj = json.loads(txt)
-    kl = ((obj.get("data") or {}).get("klines")) or []
+    node = ((obj.get("data") or {}).get("sh000300") or {})
+    kl = node.get("qfqday") or node.get("day") or []
     out = []
     for row in kl:
-        p = row.split(",")
-        out.append((p[0], float(p[2])))
+        # ["2026-11-30","开盘","收盘","最高","最低","成交量"]
+        if len(row) >= 3:
+            try:
+                out.append((row[0], float(row[2])))
+            except ValueError:
+                continue
     return out
+
+
+def fetch_hs300():
+    try:
+        q = {
+            "secid": "1.000300",
+            "fields1": "f1,f2,f3,f4,f5,f6",
+            "fields2": "f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61",
+            "klt": "101",
+            "fqt": "1",
+            "end": "20500101",
+            "lmt": str(DAYS + 20),
+        }
+        url = EM_KLINE + "?" + urllib.parse.urlencode(q)
+        txt = http_get(url, {"User-Agent": UA, "Referer": "https://quote.eastmoney.com/"})
+        obj = json.loads(txt)
+        kl = ((obj.get("data") or {}).get("klines")) or []
+        out = []
+        for row in kl:
+            p = row.split(",")
+            out.append((p[0], float(p[2])))
+        if out:
+            return out
+    except Exception:  # noqa: BLE001
+        pass
+    return fetch_hs300_tencent()
 
 
 def main():
@@ -140,10 +164,18 @@ def main():
                 if os.path.exists(cf):
                     with gzip.open(cf, "rt", encoding="utf-8") as f:
                         rows = json.load(f)
+                    if not rows:  # 空结果不能当缓存：当日未发布时抓过，发布后就永远补不上了
+                        os.remove(cf)
+                        rows = fetch_day(key)
+                        if rows:
+                            with gzip.open(cf, "wt", encoding="utf-8") as f:
+                                json.dump(rows, f, ensure_ascii=False)
+                        time.sleep(0.15)
                 else:
                     rows = fetch_day(key)
-                    with gzip.open(cf, "wt", encoding="utf-8") as f:
-                        json.dump(rows, f, ensure_ascii=False)
+                    if rows:
+                        with gzip.open(cf, "wt", encoding="utf-8") as f:
+                            json.dump(rows, f, ensure_ascii=False)
                     time.sleep(0.15)
                 if rows:
                     days.append(key)

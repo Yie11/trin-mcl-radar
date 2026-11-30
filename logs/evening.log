@@ -5,3 +5,11 @@
   OK   国债逆回购  4s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2706 bytes)
   已推送
 == 结束 ==
+== 晚间补数据 2026-11-30 19:30:01 ==
+  东财已解封
+  OK   板块资金流  13s  已写入 E:\天科大\24183107 考逸\trin-mcl-radar\data\sectors.js（992 板块 × 60 天，1510 KB）
+  OK   期权 PCR  1s    588080 科创50ETF易方达  量PCR 0.55  仓PCR 0.66
+  OK   国债逆回购  3s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2706 bytes)
+  OK   成交额相对值  4s  2026-11-30 总成交 23237 亿（沪 10948 / 深 12289），较上日 +16.2%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  已推送
+== 结束 ==
