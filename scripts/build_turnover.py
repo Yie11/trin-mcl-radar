@@ -32,8 +32,8 @@ IDX = [("sh", "1A0001"), ("sz", "399106")]  # 上证综指 / 深证综指
 REFERER = "http://stockpage.10jqka.com.cn/"
 
 
-def fetch_amount(ths_code):
-    """返回 [(date, 成交额元)]，按时间升序。"""
+def fetch_rows(ths_code):
+    """返回 [(date, 收盘, 成交额元)]，按时间升序。"""
     raw = core._get(THS % ths_code, referer=REFERER, timeout=20).decode("utf-8", "replace")
     body = raw[raw.index("(") + 1:raw.rindex(")")]
     obj = json.loads(body)
@@ -46,11 +46,21 @@ def fetch_amount(ths_code):
             d = p[0]
             if len(d) == 8 and d.isdigit():
                 d = "%s-%s-%s" % (d[:4], d[4:6], d[6:8])
-            out.append((d, float(p[6])))
+            out.append((d, float(p[4]), float(p[6])))
         except ValueError:
             continue
     out.sort()
     return out
+
+
+def fetch_close(ths_code):
+    """返回 {date: 收盘}，给别的脚本补指数收盘用。"""
+    return {d: c for d, c, _a in fetch_rows(ths_code)}
+
+
+def fetch_amount(ths_code):
+    """返回 [(date, 成交额元)]，按时间升序。"""
+    return [(d, a) for d, _c, a in fetch_rows(ths_code)]
 
 
 def pct_series(vals):

@@ -38,7 +38,7 @@ LIST = ("https://push2.eastmoney.com/api/qt/clist/get?pn={pn}&pz=100&po=1&np=1"
 
 # 大盘：上证 + 深证成指，一次拿两个指数的成交额与主力净流入
 ULIST = ("https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2"
-         "&secids=1.000001,0.399106&fields=f12,f14,f6,f62")
+         "&secids=1.000001,0.399106&fields=f2,f6,f12,f14,f62")
 
 
 def load_page():
@@ -77,10 +77,12 @@ def fetch_boards(log=print):
 
 
 def fetch_market():
+    """返回 (大盘主力净占比%, 上证收盘)。"""
     d = json.loads(core._get(ULIST))
     diff = (d.get("data") or {}).get("diff") or []
     amt = 0.0
     flow = 0.0
+    sh_close = None
     for it in diff:
         a = it.get("f6")
         f = it.get("f62")
@@ -88,9 +90,11 @@ def fetch_market():
             amt += a
         if isinstance(f, (int, float)):
             flow += f
+        if str(it.get("f12")) == "000001" and isinstance(it.get("f2"), (int, float)):
+            sh_close = it["f2"]
     if not amt:
-        return None
-    return round(100.0 * flow / amt, 3)
+        return None, sh_close
+    return round(100.0 * flow / amt, 3), sh_close
 
 
 def main():
@@ -111,26 +115,43 @@ def main():
 
     if not args.rebuild:
         boards = fetch_boards()
-        mkt_ratio = fetch_market()
-        print("大盘主力净占比 %s%%" % mkt_ratio)
-        # 交易日判断：拿到数据但和上一日完全相同（周末/节假日），就不追加
+        mkt_ratio, sh_close = fetch_market()
+        print("大盘主力净占比 %s%%，上证收盘 %s" % (mkt_ratio, sh_close))
+
+        def fill(idx, s, b):
+            """把板块 b 写进第 idx 个位置。"""
+            if not b:
+                if idx >= len(s["cl"]):
+                    s["cl"].append(None); s["f"].append(None); s["r"].append(None); s["d"].append(None)
+                return
+            flow_yi = round(b["flow"] / 1e8, 2) if isinstance(b["flow"], (int, float)) else None
+            ratio = b["ratio"] if isinstance(b["ratio"], (int, float)) else None
+            close = b["close"] if isinstance(b["close"], (int, float)) else None
+            diff = None if (ratio is None or mkt_ratio is None) else round(ratio - mkt_ratio, 2)
+            if idx >= len(s["cl"]):
+                s["cl"].append(close); s["f"].append(flow_yi); s["r"].append(ratio); s["d"].append(diff)
+            else:
+                s["cl"][idx] = close; s["f"][idx] = flow_yi
+                s["r"][idx] = ratio; s["d"][idx] = diff
+
+        # 交易日判断：同一天重跑 = 覆盖修正（顺便补上之前缺的上证收盘），不重复追加
         if today == last_date:
-            print("今天的数据已经在里面了（%s），不重复追加" % today)
+            print("今天的数据已经在里面了（%s），改为覆盖修正当天这一行" % today)
+            idx = len(dates) - 1
+            if sh_close is not None:
+                p["mkt"]["c"][idx] = sh_close
+            if mkt_ratio is not None:
+                p["mkt"]["r"][idx] = mkt_ratio
+            p["mkt"]["f"][idx] = round(sum(0 if b["flow"] is None else b["flow"] for b in boards.values()) / 1e8, 2)
+            for s in p["list"]:
+                fill(idx, s, boards.get(s["c"]))
+            print("已修正 %s：%d 个板块" % (today, len(boards)))
         else:
             for s in p["list"]:
-                b = boards.get(s["c"])
-                if not b:
-                    s["cl"].append(None); s["f"].append(None); s["r"].append(None); s["d"].append(None)
-                    continue
-                flow_yi = round(b["flow"] / 1e8, 2) if isinstance(b["flow"], (int, float)) else None
-                ratio = b["ratio"] if isinstance(b["ratio"], (int, float)) else None
-                s["cl"].append(b["close"] if isinstance(b["close"], (int, float)) else None)
-                s["f"].append(flow_yi)
-                s["r"].append(ratio)
-                s["d"].append(None if (ratio is None or mkt_ratio is None) else round(ratio - mkt_ratio, 2))
+                fill(len(dates), s, boards.get(s["c"]))
             dates.append(today)
             p["dates"] = dates
-            p["mkt"]["c"].append(None)
+            p["mkt"]["c"].append(sh_close)
             p["mkt"]["f"].append(round(sum(0 if b["flow"] is None else b["flow"] for b in boards.values()) / 1e8, 2))
             p["mkt"]["r"].append(mkt_ratio)
             print("已追加 %s：%d 个板块" % (today, len(boards)))
