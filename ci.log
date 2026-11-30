@@ -1,0 +1,57 @@
+e/runner/work/trin-mcl-radar/trin-mcl-radar/scripts/build_seats.py", line 145, in <module>
+    main()
+  File "/home/runner/work/trin-mcl-radar/trin-mcl-radar/scripts/build_seats.py", line 92, in main
+    hs = hs300_daily(200)
+         ^^^^^^^^^^^^^^^^
+  File "/home/runner/work/trin-mcl-radar/trin-mcl-radar/scripts/build_seats.py", line 81, in hs300_daily
+    data = json.loads(_get(url).decode("utf-8", "ignore"))
+                      ^^^^^^^^^
+  File "/home/runner/work/trin-mcl-radar/trin-mcl-radar/scripts/build_seats.py", line 30, in _get
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/urllib/request.py", line 216, in urlopen
+    return opener.open(url, data, timeout)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/urllib/request.py", line 519, in open
+    response = self._open(req, data)
+               ^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/urllib/request.py", line 536, in _open
+    result = self._call_chain(self.handle_open, protocol, protocol +
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/urllib/request.py", line 496, in _call_chain
+    result = func(*args)
+             ^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/urllib/request.py", line 1404, in https_open
+    return self.do_open(http.client.HTTPSConnection, req,
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/urllib/request.py", line 1365, in do_open
+    r = h.getresponse()
+        ^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/http/client.py", line 1443, in getresponse
+    response.begin()
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/http/client.py", line 337, in begin
+    version, status, reason = self._read_status()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "/opt/hostedtoolcache/Python/3.11.18/x64/lib/python3.11/http/client.py", line 306, in _read_status
+    raise RemoteDisconnected("Remote end closed connection without"
+http.client.RemoteDisconnected: Remote end closed connection without response
+contracts: 9 ['IF2607', 'IF2608', 'IF2609', 'IF2610', 'IF2611', 'IF2612', 'IF2701', 'IF2703', 'IF2706']
+days=90 asOf=2026-11-30 bytes=6360
+last: {"d": "2026-11-30", "spot": 4114.32, "near": {"s": "IF2612", "b": -31.72, "r": -15.63, "left": 18}, "far": {"s": "IF2703", "b": -101.72, "r": -8.28, "left": 109}}
+mid : {"d": "2026-09-21", "spot": 4539.57, "near": {"s": "IF2610", "b": -19.57, "r": -6.29, "left": 25}, "far": {"s": "IF2612", "b": -74.77, "r": -6.83, "left": 88}}
+first: {"d": "2026-07-20", "spot": 4598.32, "near": {"s": "IF2608", "b": -29.92, "r": -7.42, "left": 32}, "far": {"s": "IF2609", "b": -52.52, "r": -6.95, "left": 60}}
+Traceback (most recent call last):
+  File "/home/runner/work/trin-mcl-radar/trin-mcl-radar/scripts/build_rates.py", line 101, in <module>
+    main()
+  File "/home/runner/work/trin-mcl-radar/trin-mcl-radar/scripts/build_rates.py", line 69, in main
+    g1 = kline("1.204001")
+         ^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/trin-mcl-radar/trin-mcl-radar/scripts/build_rates.py", line 31, in kline
+    d = json.loads(_get(url))
+                   ^^^^^^^^^
+  File "/home/runner/work/trin-mcl-radar/trin-mcl-radar/scripts/build_rates.py", line 25, in _get
+    return core._get(url, referer=ref).decode("utf-8", "ignore")
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/runner/work/trin-mcl-radar/trin-mcl-radar/scripts/core.py", line 108, in _get
+    raise RuntimeError("request failed: %s (%s)" % (url[:80], last))
+RuntimeError: request failed: https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.204001&fields1=f1, (Remote end closed connection without response)
