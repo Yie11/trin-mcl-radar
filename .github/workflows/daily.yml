@@ -35,51 +35,58 @@ jobs:
         with:
           python-version: "3.11"
 
-      # 每一步都 continue-on-error：某个接口抽风时，其它数据照常提交
+      # 每一步都 continue-on-error：某个接口抽风时，其它数据照常提交。
+      # 所有输出都追加到 ci.log，最后随数据一起提交，方便在本地排查（本机看不到 Actions 日志）。
+      - name: 初始化日志
+        run: echo "=== $(date -u) ${{ github.event_name }} ===" > ci.log
+
       - name: 宽度 TRIN / MCL
         continue-on-error: true
         run: |
           if [ "${{ github.event.inputs.mode }}" = "build" ]; then
-            python scripts/build_history.py --days 260 --workers 12
+            python -u scripts/build_history.py --days 260 --workers 12 >> ci.log 2>&1
           else
-            python scripts/daily_update.py
+            python -u scripts/daily_update.py >> ci.log 2>&1
           fi
 
       - name: 板块资金流
         continue-on-error: true
         run: |
           if [ "${{ github.event.inputs.mode }}" = "build" ]; then
-            python scripts/build_sectors.py --days 60 --workers 12
+            python -u scripts/build_sectors.py --days 60 --workers 12 >> ci.log 2>&1
           else
             # 增量：只抓当天板块快照（约 12 个请求）；失败再退回全量抓取
-            python scripts/sectors_daily.py || python scripts/build_sectors.py --days 60 --workers 12
+            python -u scripts/sectors_daily.py >> ci.log 2>&1 || \
+            python -u scripts/build_sectors.py --days 60 --workers 12 >> ci.log 2>&1
           fi
 
       - name: 期权 PCR
         continue-on-error: true
-        run: python scripts/build_pcr.py
+        run: python -u scripts/build_pcr.py >> ci.log 2>&1
 
       - name: 资金分层
         continue-on-error: true
-        run: python scripts/build_flow.py
+        run: python -u scripts/build_flow.py >> ci.log 2>&1
 
       - name: 席位持仓
         continue-on-error: true
-        run: python scripts/build_seats.py --days 90
+        run: python -u scripts/build_seats.py --days 90 >> ci.log 2>&1
 
       - name: 期货基差
         continue-on-error: true
-        run: python scripts/build_basis.py --days 90
+        run: python -u scripts/build_basis.py --days 90 >> ci.log 2>&1
+
       - name: 更新资金价格
         continue-on-error: true
-        run: python scripts/build_rates.py
+        run: python -u scripts/build_rates.py >> ci.log 2>&1
 
       - name: 提交数据
         if: always()
         run: |
           git config user.name "breadth-bot"
           git config user.email "breadth-bot@users.noreply.github.com"
-          git add data/
+          tail -c 4000 ci.log > ci.tail.log; mv ci.tail.log ci.log
+          git add data/ ci.log
           if git diff --cached --quiet; then
             echo "数据没有变化，跳过提交"
             echo "COMMITTED=0" >> "$GITHUB_ENV"
