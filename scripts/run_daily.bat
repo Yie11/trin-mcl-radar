@@ -1,7 +1,9 @@
 @echo off
-chcp 65001 >nul
+REM Daily update. Keep this file pure ASCII: cmd.exe reads .bat in the OEM
+REM codepage, and UTF-8 Chinese text here breaks the parser (it once ran
+REM "time" with garbage arguments and hung waiting for input).
 cd /d "%~dp0.."
 if not exist logs mkdir logs
-echo [%date% %time%] 开始更新 >> logs\daily.log
+echo [%date% %time%] start >> logs\daily.log
 python -u scripts\update_all.py --push >> logs\daily.log 2>&1
-echo [%date% %time%] 结束，退出码 %ERRORLEVEL% >> logs\daily.log
+echo [%date% %time%] done rc=%ERRORLEVEL% >> logs\daily.log
