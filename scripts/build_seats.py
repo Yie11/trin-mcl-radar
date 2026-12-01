@@ -1,4 +1,4 @@
-﻿# -*- coding: utf-8 -*-
+# -*- coding: utf-8 -*-
 """中金所前 20 会员持仓（席位净多单）→ data/seats.js
 
 数据源：http://www.cffex.com.cn/sj/ccpm/{yyyymm}/{dd}/{P}_1.csv
@@ -76,14 +76,32 @@ def parse(raw):
 
 
 def hs300_daily(n=200):
-    url = ("https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.000300"
-           "&fields1=f1,f2,f3&fields2=f51,f53&klt=101&fqt=1&end=20500101&lmt=%d" % n)
-    data = json.loads(_get(url).decode("utf-8", "ignore"))
-    ks = (data.get("data") or {}).get("klines") or []
+    """沪深300 日线收盘，key 为 YYYYMMDD。东财被封时回落腾讯。"""
+    try:
+        url = ("https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.000300"
+               "&fields1=f1,f2,f3&fields2=f51,f53&klt=101&fqt=1&end=20500101&lmt=%d" % n)
+        data = json.loads(_get(url).decode("utf-8", "ignore"))
+        ks = (data.get("data") or {}).get("klines") or []
+        out = {}
+        for k in ks:
+            p = k.split(",")
+            out[p[0].replace("-", "")] = float(p[1])
+        if out:
+            return out
+    except Exception:  # noqa: BLE001
+        pass
+    url = "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh000300,day,,,%d,qfq" % n
+    txt = _get(url).decode("utf-8", "ignore")
+    obj = json.loads(txt)
+    node = ((obj.get("data") or {}).get("sh000300") or {})
+    kl = node.get("qfqday") or node.get("day") or []
     out = {}
-    for k in ks:
-        p = k.split(",")
-        out[p[0].replace("-", "")] = float(p[1])
+    for row in kl:
+        if len(row) >= 3:
+            try:
+                out[row[0].replace("-", "")] = float(row[2])
+            except ValueError:
+                continue
     return out
 
 
@@ -95,7 +113,13 @@ def main():
 
     def work(t):
         p, d = t
-        return p, d, parse(fetch(p, d))
+        raw = fetch(p, d)
+        if not raw:
+            return p, d, None
+        try:
+            return p, d, parse(raw)
+        except Exception:  # noqa: BLE001
+            return p, d, None
 
     results = {}
     with ThreadPoolExecutor(max_workers=8) as ex:

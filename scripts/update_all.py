@@ -43,10 +43,38 @@ def run(args, timeout):
     return p.returncode, time.time() - t0, tail
 
 
+def git_publish():
+    """把 data/ 的改动提交并推送。失败不抛异常，只打印。"""
+    def sh(*args):
+        return subprocess.run(["git"] + list(args), cwd=ROOT,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+    st = sh("status", "--porcelain", "data")
+    if not st.stdout.strip():
+        print("    数据没有变化，跳过提交")
+        return False
+    sh("add", "data")
+    msg = "data: %s 更新（本机定时任务）" % time.strftime("%Y-%m-%d %H:%M")
+    c = sh("commit", "-m", msg)
+    if c.returncode != 0:
+        print("    提交失败：" + c.stdout.decode("utf-8", "replace").strip()[:200])
+        return False
+    for i in range(3):
+        p = sh("push", "origin", "main")
+        if p.returncode == 0:
+            print("    已推送到 GitHub")
+            return True
+        print("    push 失败，10 秒后重试 %d/3" % (i + 1))
+        time.sleep(10)
+    print("    推送失败：" + p.stdout.decode("utf-8", "replace").strip()[:200])
+    return False
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--push", action="store_true", help="更新完推送到微信")
     ap.add_argument("--skip-seats", action="store_true")
+    ap.add_argument("--no-git", action="store_true", help="不提交推送 GitHub")
     args = ap.parse_args()
 
     try:
@@ -80,7 +108,12 @@ def main():
     for name, _, tail in bad:
         print("  失败 %s：%s" % (name, tail))
 
-    if args.push and not bad:
+    # 即使有步骤失败，也把已经算好的数据发上去
+    if not args.no_git:
+        print("\n==> 提交并推送 ...", flush=True)
+        git_publish()
+
+    if args.push:
         print("\n==> 推送到微信 ...", flush=True)
         p = subprocess.run([PY, os.path.join(ROOT, "scripts", "push.py")], cwd=ROOT)
         if p.returncode != 0:
