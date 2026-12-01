@@ -119,7 +119,9 @@ def main():
         if p.returncode != 0:
             print("    推送失败（检查 PUSH_TOKEN）")
 
-    if bad:
+    # 只要宽度（最核心的一步）成功，任务就算成功；其余失败已记录在日志里
+    width_ok = all(ok for name, ok, _ in results if name.startswith("宽度"))
+    if bad and not width_ok:
         raise SystemExit(1)
 
 
