@@ -76,6 +76,18 @@ def commit_if_changed():
     print("  push 连续失败，等下次", flush=True)
 
 
+def sectors_asof():
+    p = os.path.join(DATA, "sectors.js")
+    if not os.path.exists(p):
+        return None
+    try:
+        s = open(p, encoding="utf-8").read()
+        obj = json.loads(s[s.index("=") + 1:].rstrip().rstrip(";"))
+        return (obj.get("meta") or {}).get("asOf")
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def eastmoney_ok():
     """顺手探一下东财解封没有；解封了就把板块也补上。"""
     probe = ("https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=1"
@@ -106,7 +118,15 @@ def main():
 
     if eastmoney_ok():
         print("  东财已解封", flush=True)
-        run("板块资金流", ["scripts/sectors_daily.py"], 600)
+        hist = last_history_date() or ""
+        sec = sectors_asof() or ""
+        if sec < hist:
+            # 断档了几天：全量重抓一遍把缺口补上（1 秒/请求，约 15 分钟）
+            print("  板块停在 %s，落后到 %s，补齐断档" % (sec or "无", hist), flush=True)
+            run("板块资金流（补齐断档）",
+                ["scripts/build_sectors.py", "--days", "60", "--refresh"], 2400)
+        else:
+            run("板块资金流", ["scripts/sectors_daily.py"], 600)
     else:
         print("  东财仍被封（板块/利率跳过，明晚再试）", flush=True)
 
