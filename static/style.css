@@ -534,3 +534,15 @@ td.dn { color: #35d07f; }
 .rates { margin: 6px 0 2px; }
 .rates .chart { height: 200px; }
 .rates .v.dn { color: #ff5c6c; }
+
+/* 新浪板块兜底：今日 Top/Bottom 条形 */
+.sina-bars { margin-top: 6px; }
+.sb-row { display: grid; grid-template-columns: 84px 1fr 46px; align-items: center; gap: 6px; padding: 2px 0; }
+.sb-name { font-size: 10px; color: #9aa6b5; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sb-track { height: 9px; background: rgba(255,255,255,.05); border-radius: 3px; overflow: hidden; }
+.sb-bar { display: block; height: 100%; border-radius: 3px; }
+.sb-bar.up { background: linear-gradient(90deg, rgba(255,77,94,.55), rgba(255,77,94,.95)); }
+.sb-bar.dn { background: linear-gradient(90deg, rgba(34,197,94,.95), rgba(34,197,94,.55)); }
+.sb-val { font-size: 10px; text-align: right; }
+.sb-val.up { color: #ff6b7a; }
+.sb-val.dn { color: #35c48a; }

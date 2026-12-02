@@ -784,6 +784,25 @@
       (secLast || "旧日期") + "。这里是新浪口径（净额=流入−流出，含全部成交），" +
       "与东财「主力净流入」不可直接比较，只用于看当天方向。";
 
+    // 今天这一天的条形：Top8 流入 + Bottom8 流出（纯 CSS，宽度按最大值归一）
+    var barHost = $("sina-bars");
+    if (barHost) {
+      var tin = rows.slice(0, 8);
+      var tout = rows.slice(-8);
+      var items = tout.concat(tin);
+      var peak = 1;
+      items.forEach(function (it) { peak = Math.max(peak, Math.abs(val(it))); });
+      barHost.innerHTML = items.map(function (it) {
+        var v = val(it);
+        var w = Math.max(2, Math.round(Math.abs(v) / peak * 100));
+        return '<div class="sb-row">' +
+          '<span class="sb-name">' + esc(it.n) + '</span>' +
+          '<span class="sb-track"><i class="sb-bar ' + (v >= 0 ? "up" : "dn") + '" style="width:' + w + '%"></i></span>' +
+          '<span class="sb-val ' + (v >= 0 ? "up" : "dn") + '">' + (v >= 0 ? "+" : "") + num(v, 0) + '</span>' +
+          '</div>';
+      }).join("");
+    }
+
     // 攒够 3 天画一张「净流入板块数 + 合计净额」的小图
     var cv = $("chart-sina");
     var ds = s.dates || [];
@@ -1040,7 +1059,8 @@
         }
         renderSectorUI();
         // 东财被封、历史停在旧日期时，用新浪当日快照兜底
-        loadScript("data/sina_sectors.js" + ver, function () {
+        // 这个文件每天都会变，按分钟打戳，避免手机拿到昨天的旧结构
+        loadScript("data/sina_sectors.js?t=" + Math.floor(Date.now() / 60000), function () {
           try { renderSinaFallback(); } catch (e) { /* 忽略 */ }
         });
       });
