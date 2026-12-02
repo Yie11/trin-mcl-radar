@@ -9,6 +9,7 @@
 单个步骤失败不会中断后面的步骤，最后汇总。
 """
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -70,11 +71,36 @@ def git_publish():
     return False
 
 
+def data_date(name):
+    """读 data/<name> 里最新日期（asOf / dates[-1] / days[-1].date 三种格式）。"""
+    p = os.path.join(ROOT, "data", name)
+    try:
+        s = open(p, encoding="utf-8").read()
+        d = json.loads(s[s.index("=") + 1:].rstrip().rstrip(";"))
+    except Exception:  # noqa: BLE001
+        return None
+    m = d.get("meta") or {}
+    if m.get("asOf"):
+        return m["asOf"]
+    if d.get("dates"):
+        return d["dates"][-1]
+    if d.get("days"):
+        return d["days"][-1].get("date")
+    return None
+
+
+def already_done_today():
+    """宽度和板块都已经有今天的数据，就不用再跑一遍（任务每天重复触发时用）。"""
+    today = time.strftime("%Y-%m-%d")
+    return data_date("history.js") == today and data_date("sectors_index.js") == today
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--push", action="store_true", help="更新完推送到微信")
     ap.add_argument("--skip-seats", action="store_true")
     ap.add_argument("--no-git", action="store_true", help="不提交推送 GitHub")
+    ap.add_argument("--force", action="store_true", help="即使今天已更新过也重跑")
     args = ap.parse_args()
 
     try:
@@ -82,6 +108,12 @@ def main():
     except Exception:  # noqa: BLE001
         pass
 
+    if not args.force and already_done_today():
+        print("今天（%s）的宽度与板块数据都已是当天，跳过更新。" % time.strftime("%Y-%m-%d"))
+        print("  需要强制重跑请加 --force")
+        return
+
+    had_today = data_date("history.js") == time.strftime("%Y-%m-%d")
     results = []
     for name, argv, timeout in STEPS:
         if args.skip_seats and argv[0].endswith("build_seats.py"):
@@ -113,11 +145,13 @@ def main():
         print("\n==> 提交并推送 ...", flush=True)
         git_publish()
 
-    if args.push:
+    if args.push and not had_today:
         print("\n==> 推送到微信 ...", flush=True)
         p = subprocess.run([PY, os.path.join(ROOT, "scripts", "push.py")], cwd=ROOT)
         if p.returncode != 0:
             print("    推送失败（检查 PUSH_TOKEN）")
+    elif args.push:
+        print("\n今天已经推送过一次，这次只更新数据、不重复发消息。")
 
     # 只要宽度（最核心的一步）成功，任务就算成功；其余失败已记录在日志里
     width_ok = all(ok for name, ok, _ in results if name.startswith("宽度"))
