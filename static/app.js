@@ -759,22 +759,72 @@
     // 只在「东财数据落后于新浪快照」时显示，避免平时重复展示
     if (!sinaLast || (secLast && secLast >= sinaLast)) { box.hidden = true; return; }
 
-    var top = s.list.slice(0, 6);
-    var bot = s.list.slice(-6).reverse();
+    var today = sinaLast;
+    function val(it) {
+      var v = (it.net || {})[today];
+      return (typeof v === "number") ? v : null;
+    }
+    var rows = s.list.slice().filter(function (it) { return val(it) !== null; });
+    rows.sort(function (a, b) { return val(b) - val(a); });
+    var top = rows.slice(0, 6);
+    var bot = rows.slice(-6).reverse();
     function row(it) {
-      var v = it.net;
+      var v = val(it);
+      var c = (it.chg || {})[today];
       return '<div class="sina-row"><span class="sina-name">' + esc(it.n) +
         '<i class="heat-kind' + (it.k === "概念" ? " con" : "") + '">' + esc(it.k || "") + "</i></span>" +
         '<span class="sina-net ' + (v >= 0 ? "up" : "dn") + '">' + (v >= 0 ? "+" : "") + num(v, 0) + " 亿</span>" +
-        '<span class="sina-chg ' + ((it.chg || 0) >= 0 ? "up" : "dn") + '">' +
-        (it.chg === null || it.chg === undefined ? "--" : signed(it.chg, 1) + "%") + "</span></div>";
+        '<span class="sina-chg ' + ((c || 0) >= 0 ? "up" : "dn") + '">' +
+        (c === null || c === undefined ? "--" : signed(c, 1) + "%") + "</span></div>";
     }
     $("sina-in").innerHTML = top.map(row).join("");
     $("sina-out").innerHTML = bot.map(row).join("");
-    $("sina-asof").textContent = sinaLast + " · " + (s.meta.count || s.list.length) + " 个板块";
+    $("sina-asof").textContent = sinaLast + " · " + rows.length + " 个板块 · 已累积 " + (s.dates || []).length + " 天";
     $("sina-note").textContent = "东财接口被限流，上面的历史序列暂时停在 " +
-      (secLast || "旧日期") + "。这里是新浪口径的当日快照（净额=流入−流出，含全部成交），" +
+      (secLast || "旧日期") + "。这里是新浪口径（净额=流入−流出，含全部成交），" +
       "与东财「主力净流入」不可直接比较，只用于看当天方向。";
+
+    // 攒够 3 天画一张「净流入板块数 + 合计净额」的小图
+    var cv = $("chart-sina");
+    var ds = s.dates || [];
+    if (cv && ds.length >= 3 && window.echarts) {
+      cv.parentNode.style.display = "";
+      var cnt = [], sum = [];
+      ds.forEach(function (d) {
+        var c = 0, t = 0;
+        s.list.forEach(function (it) {
+          var v = (it.net || {})[d];
+          if (typeof v === "number") { t += v; if (v > 0) c++; }
+        });
+        cnt.push(c); sum.push(+t.toFixed(1));
+      });
+      var ch = charts["chart-sina"] || (charts["chart-sina"] = echarts.init(cv, null, { renderer: "canvas" }));
+      ch.setOption({
+        grid: { left: 30, right: 34, top: 18, bottom: 22 },
+        tooltip: {
+          trigger: "axis", backgroundColor: "rgba(18,24,32,.96)", borderColor: "#2a3542",
+          textStyle: { color: "#e8eef6", fontSize: 11 },
+          formatter: function (ps) {
+            var k = ps[0].dataIndex;
+            return ds[k] + "<br/>净流入板块 <b>" + cnt[k] + "</b> 个（共 " + s.list.length + "）<br/>" +
+                   "合计净额 " + signed(sum[k], 0) + " 亿";
+          }
+        },
+        xAxis: axisCat(ds),
+        yAxis: [
+          { type: "value", splitLine: { lineStyle: { color: C.split } }, axisLabel: { color: C.txt, fontSize: 9 } },
+          { type: "value", scale: true, splitLine: { show: false }, axisLabel: { color: C.yellow, fontSize: 8 } }
+        ],
+        series: [
+          { name: "净流入板块数", type: "bar", barMaxWidth: 10,
+            data: cnt.map(function (v) { return { value: v, itemStyle: { color: C.redSoft, borderRadius: [2, 2, 0, 0] } }; }) },
+          { name: "合计净额", type: "line", yAxisIndex: 1, smooth: true, symbol: "none",
+            lineStyle: { color: C.yellow, width: 1.4 }, itemStyle: { color: C.yellow }, data: sum }
+        ]
+      }, true);
+    } else if (cv) {
+      cv.parentNode.style.display = "none";
+    }
     box.hidden = false;
   }
 
