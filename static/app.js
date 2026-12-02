@@ -784,23 +784,71 @@
       (secLast || "旧日期") + "。这里是新浪口径（净额=流入−流出，含全部成交），" +
       "与东财「主力净流入」不可直接比较，只用于看当天方向。";
 
-    // 今天这一天的条形：Top8 流入 + Bottom8 流出（纯 CSS，宽度按最大值归一）
-    var barHost = $("sina-bars");
-    if (barHost) {
+    // 今日板块净额 Top10 / Bottom10：横向柱（与其他卡同一套 ECharts 风格）
+    var tcHost = $("chart-sina-top");
+    if (tcHost && window.echarts) {
       var tin = rows.slice(0, 10);
       var tout = rows.slice(-10);
-      var items = tout.concat(tin);
-      var peak = 1;
-      items.forEach(function (it) { peak = Math.max(peak, Math.abs(val(it))); });
-      barHost.innerHTML = items.map(function (it) {
-        var v = val(it);
-        var w = Math.max(2, Math.round(Math.abs(v) / peak * 100));
-        return '<div class="sb-row">' +
-          '<span class="sb-name">' + esc(it.n) + '</span>' +
-          '<span class="sb-track"><i class="sb-bar ' + (v >= 0 ? "up" : "dn") + '" style="width:' + w + '%"></i></span>' +
-          '<span class="sb-val ' + (v >= 0 ? "up" : "dn") + '">' + (v >= 0 ? "+" : "") + num(v, 0) + '</span>' +
-          '</div>';
-      }).join("");
+      // yAxis 索引 0 在底部：从最流出 → 最流入，流入排在上面
+      var cats = tout.concat(tin.slice().reverse());
+      var vals = cats.map(val);
+      // 卡片一开始可能是隐藏的（宽度 0），ECharts 会按 100px 初始化；等到真正有宽度再画
+      var paint = function () {
+        if (tcHost.offsetWidth < 60) { setTimeout(paint, 150); return; }
+        var tc = charts["chart-sina-top"] ||
+          (charts["chart-sina-top"] = echarts.init(tcHost, null, { renderer: "canvas" }));
+        tc.setOption({
+        animationDuration: 300,
+        grid: { left: 82, right: 46, top: 12, bottom: 26 },
+        tooltip: {
+          trigger: "axis", axisPointer: { type: "shadow" },
+          backgroundColor: "rgba(18,24,32,.96)", borderColor: "#2a3542",
+          textStyle: { color: "#e8eef6", fontSize: 11 },
+          formatter: function (ps) {
+            var p = ps[0];
+            var it = cats[p.dataIndex];
+            var c = (it.chg || {})[today];
+            return esc(it.n) + "（" + (it.k || "") + "）<br/>净额 " +
+              (p.value >= 0 ? "+" : "") + p.value.toFixed(1) + " 亿<br/>涨跌 " +
+              (c === null || c === undefined ? "--" : signed(c, 2) + "%");
+          }
+        },
+        xAxis: {
+          type: "value",
+          axisLine: { show: false }, axisTick: { show: false },
+          axisLabel: { color: "#8b98a8", fontSize: 10 },
+          splitLine: { lineStyle: { color: "rgba(255,255,255,.07)" } }
+        },
+        yAxis: {
+          type: "category",
+          data: cats.map(function (it) { return it.n; }),
+          axisLine: { show: false }, axisTick: { show: false },
+          axisLabel: { color: "#c9d4e2", fontSize: 10, width: 74, overflow: "truncate" }
+        },
+        series: [{
+          type: "bar",
+          barWidth: 11,
+          data: vals.map(function (v) {
+            return {
+              value: v,
+              itemStyle: {
+                color: v >= 0 ? "#ff4d5e" : "#22c55e",
+                borderRadius: v >= 0 ? [0, 3, 3, 0] : [3, 0, 0, 3]
+              }
+            };
+          }),
+          markLine: {
+            silent: true, symbol: "none",
+            data: [{ xAxis: 0, lineStyle: { color: "rgba(255,255,255,.28)", width: 1, type: "solid" }, label: { show: false } }]
+          }
+        }]
+        }, true);
+        tc.resize();
+        requestAnimationFrame(function () { tc.resize(); });
+        setTimeout(function () { try { tc.resize(); } catch (e) { /* 忽略 */ } }, 250);
+        setTimeout(function () { try { tc.resize(); } catch (e) { /* 忽略 */ } }, 700);
+      };
+      paint();
     }
 
     // 攒够 3 天画一张「净流入板块数 + 合计净额」的小图
@@ -1930,6 +1978,10 @@
     setTimeout(initReson, 1000);
     setTimeout(initRates, 1100);
     setTimeout(initFlow, 900);
+    // 兜底：所有图在布局稳定后再量一次（懒加载的卡片可能初次量到 0 宽）
+    setTimeout(function () {
+      Object.keys(charts).forEach(function (k) { try { charts[k] && charts[k].resize(); } catch (e) { /* 忽略 */ } });
+    }, 1600);
   }
 
   if (document.readyState === "loading") {
