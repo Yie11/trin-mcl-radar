@@ -748,6 +748,36 @@
     }
   }
 
+  /* ---------- 东财被封时的兜底：新浪当日板块资金流 ---------- */
+  function renderSinaFallback() {
+    var box = $("sina-box");
+    if (!box) return;
+    var s = window.SINA_SECTORS;
+    if (!s || !s.list || !s.list.length) { box.hidden = true; return; }
+    var secLast = (SEC && SEC.meta && SEC.meta.asOf) || "";
+    var sinaLast = (s.meta && s.meta.asOf) || "";
+    // 只在「东财数据落后于新浪快照」时显示，避免平时重复展示
+    if (!sinaLast || (secLast && secLast >= sinaLast)) { box.hidden = true; return; }
+
+    var top = s.list.slice(0, 6);
+    var bot = s.list.slice(-6).reverse();
+    function row(it) {
+      var v = it.net;
+      return '<div class="sina-row"><span class="sina-name">' + esc(it.n) +
+        '<i class="heat-kind' + (it.k === "概念" ? " con" : "") + '">' + esc(it.k || "") + "</i></span>" +
+        '<span class="sina-net ' + (v >= 0 ? "up" : "dn") + '">' + (v >= 0 ? "+" : "") + num(v, 0) + " 亿</span>" +
+        '<span class="sina-chg ' + ((it.chg || 0) >= 0 ? "up" : "dn") + '">' +
+        (it.chg === null || it.chg === undefined ? "--" : signed(it.chg, 1) + "%") + "</span></div>";
+    }
+    $("sina-in").innerHTML = top.map(row).join("");
+    $("sina-out").innerHTML = bot.map(row).join("");
+    $("sina-asof").textContent = sinaLast + " · " + (s.meta.count || s.list.length) + " 个板块";
+    $("sina-note").textContent = "东财接口被限流，上面的历史序列暂时停在 " +
+      (secLast || "旧日期") + "。这里是新浪口径的当日快照（净额=流入−流出，含全部成交），" +
+      "与东财「主力净流入」不可直接比较，只用于看当天方向。";
+    box.hidden = false;
+  }
+
   /* ---------- 板块热力榜 ---------- */
   var HEAT_KEY = "f";
   var HEAT_ALL = false;
@@ -959,6 +989,10 @@
           SEC_CODE = (ind2 || SEC.list[0]).c;
         }
         renderSectorUI();
+        // 东财被封、历史停在旧日期时，用新浪当日快照兜底
+        loadScript("data/sina_sectors.js" + ver, function () {
+          try { renderSinaFallback(); } catch (e) { /* 忽略 */ }
+        });
       });
     });
   }

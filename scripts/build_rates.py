@@ -40,6 +40,37 @@ def kline(secid, n=140):
     return out
 
 
+def kline_tx(code, n=140):
+    """腾讯日线兜底（东财被封时用）：code 形如 sh204001。"""
+    url = ("https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=%s,day,,,%d,qfq"
+           % (code, n))
+    raw = core._get(url, referer="https://gu.qq.com/").decode("utf-8", "ignore")
+    obj = json.loads(raw)
+    node = ((obj.get("data") or {}).get(code) or {})
+    kl = node.get("qfqday") or node.get("day") or []
+    out = {}
+    for row in kl:
+        if len(row) >= 3:
+            try:
+                out[str(row[0])] = float(row[2])
+            except Exception:  # noqa: BLE001
+                continue
+    return out
+
+
+def kline_any(secid, tx_code, n=140):
+    try:
+        out = kline(secid, n)
+        if out:
+            print("  %s: 东财 %d 天" % (tx_code, len(out)))
+            return out
+    except Exception as e:  # noqa: BLE001
+        print("  %s: 东财失败(%s)，回落腾讯" % (tx_code, type(e).__name__))
+    out = kline_tx(tx_code, n)
+    print("  %s: 腾讯 %d 天" % (tx_code, len(out)))
+    return out
+
+
 def shibor_snapshot():
     """返回 {'date': '2026-11-27', 'on': 1.28, 'w1':..., 'm1':..., 'm3':..., 'y1':...}"""
     try:
@@ -66,8 +97,8 @@ def shibor_snapshot():
 
 
 def main():
-    g1 = kline("1.204001")
-    g7 = kline("1.204007")
+    g1 = kline_any("1.204001", "sh204001")
+    g7 = kline_any("1.204007", "sh204007")
     dates = sorted(set(list(g1.keys()) + list(g7.keys())))[-DAYS:]
     rows = []
     for d in dates:
