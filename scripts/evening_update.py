@@ -88,6 +88,20 @@ def sectors_asof():
         return None
 
 
+def pcr_asof():
+    """上交所期权统计发布很晚（实测 20:50 左右），用 pcr.js 的最新日期判断今天补到没有。"""
+    p = os.path.join(DATA, "pcr.js")
+    if not os.path.exists(p):
+        return None
+    try:
+        s = open(p, encoding="utf-8").read()
+        obj = json.loads(s[s.index("=") + 1:].rstrip().rstrip(";"))
+        ds = obj.get("dates") or []
+        return ds[-1].replace("-", "") if ds else None
+    except Exception:  # noqa: BLE001
+        return None
+
+
 def eastmoney_ok():
     """顺手探一下东财解封没有；解封了就把板块也补上。"""
     probe = ("https://push2.eastmoney.com/api/qt/clist/get?pn=1&pz=1"
@@ -130,7 +144,15 @@ def main():
     else:
         print("  东财仍被封（板块/利率跳过，明晚再试）", flush=True)
 
-    run("期权 PCR", ["scripts/build_pcr.py"], 600)
+    today_key = today().replace("-", "")
+    if pcr_asof() == today_key:
+        print("  期权 PCR 已是今天，跳过", flush=True)
+    else:
+        ok = run("期权 PCR", ["scripts/build_pcr.py"], 600)
+        if pcr_asof() != today_key:
+            print("  上交所今天的期权统计还没发布（pcr 最新 %s），稍后定时任务会再试" % (pcr_asof() or "无"), flush=True)
+        elif ok:
+            print("  期权 PCR 已补到 %s" % today(), flush=True)
     run("国债逆回购", ["scripts/build_rates.py"], 300)
     run("成交额相对值", ["scripts/build_turnover.py"], 120)
     run("板块新浪兜底", ["scripts/sina_sectors.py"], 120)
