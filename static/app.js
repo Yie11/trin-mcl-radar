@@ -766,13 +766,13 @@
     }
     var rows = s.list.slice().filter(function (it) { return val(it) !== null; });
     rows.sort(function (a, b) { return val(b) - val(a); });
-    var top = rows.slice(0, 6);
-    var bot = rows.slice(-6).reverse();
+    var top = rows.slice(0, 10);
+    var bot = rows.slice(-10).reverse();
     function row(it) {
       var v = val(it);
       var c = (it.chg || {})[today];
       return '<div class="sina-row"><span class="sina-name">' + esc(it.n) +
-        '<i class="heat-kind' + (it.k === "概念" ? " con" : "") + '">' + esc(it.k || "") + "</i></span>" +
+        '<i class="heat-kind' + (it.k === "概念" ? " con" : "") + '">' + (it.k === "概念" ? "概" : "行") + "</i></span>" +
         '<span class="sina-net ' + (v >= 0 ? "up" : "dn") + '">' + (v >= 0 ? "+" : "") + num(v, 0) + " 亿</span>" +
         '<span class="sina-chg ' + ((c || 0) >= 0 ? "up" : "dn") + '">' +
         (c === null || c === undefined ? "--" : signed(c, 1) + "%") + "</span></div>";
@@ -787,8 +787,8 @@
     // 今天这一天的条形：Top8 流入 + Bottom8 流出（纯 CSS，宽度按最大值归一）
     var barHost = $("sina-bars");
     if (barHost) {
-      var tin = rows.slice(0, 8);
-      var tout = rows.slice(-8);
+      var tin = rows.slice(0, 10);
+      var tout = rows.slice(-10);
       var items = tout.concat(tin);
       var peak = 1;
       items.forEach(function (it) { peak = Math.max(peak, Math.abs(val(it))); });
