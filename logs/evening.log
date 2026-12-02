@@ -42,3 +42,19 @@
   OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (20105 bytes)
   已推送
 == 结束 ==
+== 晚间补数据 2026-12-02 21:10:00 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  OK   期权 PCR  22s    588080 科创50ETF易方达  量PCR 0.52  仓PCR 0.63
+  OK   国债逆回购  17s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2706 bytes)
+  OK   成交额相对值  4s  2026-12-02 总成交 18183 亿（沪 8354 / 深 9828），较上日 -4.3%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   板块新浪兜底  1s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (20105 bytes)
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-02 21:15:01 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  期权 PCR 已是今天，跳过
+  OK   国债逆回购  16s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2706 bytes)
+  OK   成交额相对值  4s  2026-12-02 总成交 18183 亿（沪 8354 / 深 9828），较上日 -4.3%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (20105 bytes)
+  已推送
+== 结束 ==

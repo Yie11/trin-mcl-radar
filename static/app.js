@@ -1319,7 +1319,7 @@
     if (PCR) { renderPCR(); return; }
     pcrLoading = true;
     var s = document.createElement('script');
-    s.src = 'data/pcr.js?d=' + dataVer();
+    s.src = 'data/pcr.js?t=' + Math.floor(Date.now() / 60000);
     s.async = true;
     s.onload = function () {
       PCR = window.PCR_DATA || null;
@@ -1435,7 +1435,7 @@
     if (FLOW) { renderFlow(); return; }
     flowLoading = true;
     var s = document.createElement('script');
-    s.src = 'data/flow.js?d=' + dataVer();
+    s.src = 'data/flow.js?t=' + Math.floor(Date.now() / 60000);
     s.async = true;
     s.onload = function () {
       FLOW = window.FLOW_DATA || null;
@@ -1539,7 +1539,7 @@
     if (!document.body || !document.getElementById("seats-box")) return;
     if (!window.SEATS_DATA) {
       var s = document.createElement("script");
-      s.src = "data/seats.js?d=" + dataVer();
+      s.src = "data/seats.js?t=" + Math.floor(Date.now() / 60000);
       s.onload = function () { SEATS = window.SEATS_DATA; renderSeats(); };
       document.body.appendChild(s);
     } else {
@@ -1614,7 +1614,7 @@
     if (!document.body || !document.getElementById("basis-box")) return;
     if (!window.BASIS_DATA) {
       var s = document.createElement("script");
-      s.src = "data/basis.js?d=" + dataVer();
+      s.src = "data/basis.js?t=" + Math.floor(Date.now() / 60000);
       s.onload = function () { BASIS = window.BASIS_DATA; renderBasis(); };
       document.body.appendChild(s);
     } else {
@@ -1814,7 +1814,7 @@
     if (!document.body || !document.getElementById("rates-box")) return;
     if (!window.RATES_DATA) {
       var s = document.createElement("script");
-      s.src = "data/rates.js?d=" + dataVer();
+      s.src = "data/rates.js?t=" + Math.floor(Date.now() / 60000);
       s.onload = function () { RATES = window.RATES_DATA; renderRates(); };
       document.body.appendChild(s);
     } else {
