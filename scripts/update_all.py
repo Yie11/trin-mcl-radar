@@ -17,6 +17,11 @@ import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PY = sys.executable
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+try:
+    import pref
+except Exception:  # noqa: BLE001
+    pref = None
 
 STEPS = [
     ("宽度 TRIN/MCL", ["scripts/daily_update.py"], 300),
@@ -26,6 +31,18 @@ STEPS = [
     ("期权 PCR", ["scripts/build_pcr.py"], 600),
     ("资金分层", ["scripts/build_flow.py"], 300),
     ("席位持仓", ["scripts/build_seats.py", "--days", "90"], 900),
+]
+
+# 东财封锁期（config.json 里 prefer_fallback + until 控制）：腾讯顶上，东财挪到最后只当补充
+STEPS_FALLBACK = [
+    ("宽度 TRIN/MCL（腾讯）", ["scripts/tencent_snapshot.py"], 600),
+    ("成交额相对值", ["scripts/build_turnover.py"], 120),
+    ("板块（新浪兜底）", ["scripts/sina_sectors.py"], 120),
+    ("期权 PCR", ["scripts/build_pcr.py"], 600),
+    ("资金分层", ["scripts/build_flow.py"], 300),
+    ("席位持仓", ["scripts/build_seats.py", "--days", "90"], 900),
+    ("国债逆回购", ["scripts/build_rates.py"], 300),
+    ("板块资金流（东财·尽力）", ["scripts/sectors_daily.py"], 300),
 ]
 
 # 东财被限流时的兜底：腾讯批量行情（口径已核对：11-30 涨4958/跌525 完全一致）
@@ -91,8 +108,13 @@ def data_date(name):
 
 
 def already_done_today():
-    """宽度和板块都已经有今天的数据，就不用再跑一遍（任务每天重复触发时用）。"""
+    """当天该有的都有了就不用再跑（任务每 30 分钟重复触发时用）。
+
+    东财封锁期里 sectors_index 常常补不上，所以改看「宽度 + 新浪」这两个每天都能拿到的。
+    """
     today = time.strftime("%Y-%m-%d")
+    if pref and pref.fallback_first():
+        return data_date("history.js") == today and data_date("sina_sectors.js") == today
     return data_date("history.js") == today and data_date("sectors_index.js") == today
 
 
@@ -115,8 +137,13 @@ def main():
         return
 
     had_today = data_date("history.js") == time.strftime("%Y-%m-%d")
+    fb = pref.fallback_first() if pref else False
+    steps = STEPS_FALLBACK if fb else STEPS
+    if fb:
+        print("东财封锁期：优先用腾讯/新浪/同花顺等数据源（%s 前生效）" %
+              (pref.config().get("until") if pref else ""), flush=True)
     results = []
-    for name, argv, timeout in STEPS:
+    for name, argv, timeout in steps:
         if args.skip_seats and argv[0].endswith("build_seats.py"):
             continue
         print("==> %s ..." % name, flush=True)
