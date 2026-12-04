@@ -93,15 +93,16 @@ def trading_days(n):
                 days = [d["date"] for d in json.load(f)["days"]][-n:]
         except Exception:  # noqa: BLE001
             days = []
-    if days:
-        return days
+    if len(days) >= n:
+        return days[-n:]
     t = time.time()
+    # 历史数据不足 n 天时，用工作日补齐（节假日会返回空，后面按实际有数据的日期过滤）
     while len(days) < n:
         d = time.strftime("%Y-%m-%d", time.localtime(t))
-        if time.localtime(t).tm_wday < 5:
+        if time.localtime(t).tm_wday < 5 and d not in days:
             days.append(d)
         t -= 86400
-    return list(reversed(days))
+    return sorted(days)[-n:]
 
 
 def cache_path(date):

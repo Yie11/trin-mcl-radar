@@ -2045,69 +2045,107 @@
   }
 
   function drawShareChart(it) {
-    var c = charts["chart-share"] || mkChart("chart-share");
-    if (!c) return;
-    var off = Math.max(0, SHARE.dates.length - RANGE);
-    var dates = SHARE.dates.slice(off).map(function (d) { return d.slice(5); });
-    var bars = it.chg.slice(off).map(function (v) {
-      return {
-        value: v,
-        itemStyle: { color: v == null ? "#5b6674" : (v >= 0 ? "#ff4d5e" : "#22c55e") }
-      };
-    });
-    var line = it.idx.slice(off).map(function (v) { return v == null ? null : +v.toFixed(1); });
-    c.setOption({
-      grid: { left: 34, right: 36, top: 26, bottom: 24 },
-      legend: {
-        data: ["份额变化", "加仓指数"],
-        top: 0, itemWidth: 12, itemHeight: 8,
-        textStyle: { color: "#8b98a8", fontSize: 9 }
-      },
-      tooltip: {
-        trigger: "axis",
-        backgroundColor: "rgba(18,24,32,.96)", borderColor: "#2a3542",
-        textStyle: { color: "#e8eef6", fontSize: 11 },
-        formatter: function (ps) {
-          var d = ps[0].axisValue, s = d;
-          ps.forEach(function (p) {
-            if (p.seriesName === "份额变化" && p.value != null) {
-              s += "<br/>份额变化 " + (p.value >= 0 ? "+" : "") + (+p.value).toFixed(2) + " 亿份";
-            } else if (p.seriesName === "加仓指数" && p.value != null) {
-              s += "<br/>加仓指数 " + (+p.value).toFixed(1);
-            }
-          });
-          return s;
-        }
-      },
-      xAxis: {
-        type: "category", data: dates, boundaryGap: true,
-        axisLine: { lineStyle: { color: "rgba(255,255,255,.12)" } },
-        axisTick: { show: false },
-        axisLabel: { color: "#8b98a8", fontSize: 9, interval: Math.max(0, Math.floor(dates.length / 6) - 1) }
-      },
-      yAxis: [
-        {
-          type: "value", name: "亿份", nameTextStyle: { color: "#8b98a8", fontSize: 9 },
-          axisLine: { show: false }, axisTick: { show: false },
-          axisLabel: { color: "#8b98a8", fontSize: 9 },
-          splitLine: { lineStyle: { color: "rgba(255,255,255,.06)" } }
+    // 这张卡固定看整段历史（约一年）：加仓指数本来就是一年的分位，跟着 20/40/90 拐没有意义
+    var off = Math.max(0, SHARE.dates.length - 250);
+    var allDates = SHARE.dates.slice(off);
+    var shortDates = allDates.map(function (d) { return d.slice(5); });
+    var chg = it.chg.slice(off);
+    var idx = it.idx.slice(off).map(function (v) { return v == null ? null : +v.toFixed(2); });
+
+    var labelStep = Math.max(0, Math.floor(allDates.length / 5) - 1);
+
+    // 1) 份额变化：细柱，正红负蓝
+    var c1 = charts["chart-share-chg"] || mkChart("chart-share-chg");
+    if (c1) {
+      var bars = chg.map(function (v, i) {
+        return {
+          value: v,
+          itemStyle: { color: v == null ? "#5b6674" : (v >= 0 ? "#e0453a" : "#3f6fd8") }
+        };
+      });
+      c1.setOption({
+        grid: { left: 44, right: 14, top: 14, bottom: 24 },
+        tooltip: {
+          trigger: "axis",
+          backgroundColor: "rgba(255,255,255,.97)", borderColor: "#dfe4ea",
+          textStyle: { color: "#1f2630", fontSize: 11 },
+          formatter: function (ps) {
+            var p = ps[0], d = allDates[p.dataIndex] || "";
+            if (p.value == null) return d + "<br/>份额变化 –";
+            return d + "<br/>份额变化 " + (p.value >= 0 ? "+" : "") + (+p.value).toFixed(2) + " 亿份";
+          }
         },
-        {
-          type: "value", min: 0, max: 100, position: "right",
+        xAxis: {
+          type: "category", data: shortDates, boundaryGap: true,
+          axisLine: { lineStyle: { color: "rgba(255,255,255,.14)" } },
+          axisTick: { show: false },
+          axisLabel: { color: "#8b98a8", fontSize: 9, interval: labelStep }
+        },
+        yAxis: {
+          type: "value", splitNumber: 3,
           axisLine: { show: false }, axisTick: { show: false },
           axisLabel: { color: "#8b98a8", fontSize: 9 },
-          splitLine: { show: false }
-        }
-      ],
-      series: [
-        { name: "份额变化", type: "bar", data: bars, barMaxWidth: 6 },
-        {
-          name: "加仓指数", type: "line", yAxisIndex: 1, data: line,
-          smooth: true, symbol: "none", connectNulls: true,
-          lineStyle: { color: "#f5c451", width: 1.6 }
-        }
-      ]
-    }, true);
+          splitLine: { lineStyle: { color: "rgba(255,255,255,.07)" } }
+        },
+        series: [{
+          type: "bar", data: bars, barMaxWidth: 4,
+          markLine: {
+            silent: true, symbol: "none",
+            lineStyle: { color: "rgba(255,255,255,.28)", width: 1, type: "solid" },
+            label: { show: false }, data: [{ yAxis: 0 }]
+          }
+        }]
+      }, true);
+    }
+
+    // 2) 加仓指数：单线 + 渐变面积
+    var c2 = charts["chart-share-idx"] || mkChart("chart-share-idx");
+    if (c2) {
+      c2.setOption({
+        grid: { left: 44, right: 14, top: 14, bottom: 24 },
+        tooltip: {
+          trigger: "axis",
+          backgroundColor: "rgba(255,255,255,.97)", borderColor: "#dfe4ea",
+          textStyle: { color: "#1f2630", fontSize: 11 },
+          formatter: function (ps) {
+            var p = ps[0], i = p.dataIndex, d = allDates[i] || "";
+            if (p.value == null) return d + "<br/>加仓指数 –";
+            var prev = i > 0 ? idx[i - 1] : null;
+            var s = d + "<br/>加仓指数 " + (+p.value).toFixed(2);
+            if (prev != null) {
+              var dl = p.value - prev;
+              s += "<br/>较前日 " + (dl >= 0 ? "+" : "") + dl.toFixed(2);
+            }
+            return s;
+          }
+        },
+        xAxis: {
+          type: "category", data: shortDates, boundaryGap: false,
+          axisLine: { lineStyle: { color: "rgba(255,255,255,.14)" } },
+          axisTick: { show: false },
+          axisLabel: { color: "#8b98a8", fontSize: 9, interval: labelStep }
+        },
+        yAxis: {
+          type: "value", min: 0, max: 100, splitNumber: 3,
+          axisLine: { show: false }, axisTick: { show: false },
+          axisLabel: { color: "#8b98a8", fontSize: 9 },
+          splitLine: { lineStyle: { color: "rgba(255,255,255,.07)" } }
+        },
+        series: [{
+          type: "line", data: idx, smooth: 0.15, symbol: "none", connectNulls: true,
+          lineStyle: { color: "#e09b3d", width: 1.8 },
+          areaStyle: {
+            color: {
+              type: "linear", x: 0, y: 0, x2: 0, y2: 1,
+              colorStops: [
+                { offset: 0, color: "rgba(224,155,61,.30)" },
+                { offset: 1, color: "rgba(224,155,61,.02)" }
+              ]
+            }
+          }
+        }]
+      }, true);
+    }
   }
 
   function initShare() {
