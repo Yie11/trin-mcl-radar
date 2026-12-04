@@ -32,6 +32,8 @@ STEPS = [
     ("ETF 份额", ["scripts/build_share.py"], 300),
     ("资金分层", ["scripts/build_flow.py"], 300),
     ("席位持仓", ["scripts/build_seats.py", "--days", "90"], 900),
+    ("期货基差", ["scripts/build_basis.py"], 180),
+    ("国债逆回购", ["scripts/build_rates.py"], 180),
 ]
 
 # 东财封锁期（config.json 里 prefer_fallback + until 控制）：腾讯顶上，东财挪到最后只当补充
@@ -44,6 +46,7 @@ STEPS_FALLBACK = [
     ("资金分层", ["scripts/build_flow.py"], 300),
     ("席位持仓", ["scripts/build_seats.py", "--days", "90"], 900),
     ("国债逆回购", ["scripts/build_rates.py"], 300),
+    ("期货基差", ["scripts/build_basis.py"], 180),
     ("板块资金流（东财·尽力）", ["scripts/sectors_daily.py"], 300),
 ]
 

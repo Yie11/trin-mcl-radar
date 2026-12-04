@@ -570,3 +570,14 @@ td.dn { color: #35d07f; }
 .share-hint { margin-top: 9px; font-size: 11px; line-height: 1.65; color: var(--muted); }
 .share-hint b { color: var(--txt); }
 .share-hint2 { font-size: 10.5px; line-height: 1.65; color: var(--muted); margin-top: 6px; }
+
+.sec-stale {
+  margin-top: 10px;
+  padding: 11px 13px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: #d8c48a;
+  background: rgba(224, 155, 61, 0.08);
+  border: 1px solid rgba(224, 155, 61, 0.28);
+  border-radius: 12px;
+}

@@ -987,6 +987,25 @@
       $("sec-asof").textContent = "截至 " + (src.dates[src.dates.length - 1] || "") + " · " + src.list.length + " 板块 · 图表加载中…";
       return;
     }
+    // 东财被限流时数据会停在某一天：把三张图撤掉，避免让人以为「今天没资金」
+    var latestDay = (DATA && DATA.days && DATA.days.length) ? DATA.days[DATA.days.length - 1].date : null;
+    var stale = !!(SEC.meta && SEC.meta.asOf && latestDay && SEC.meta.asOf < latestDay);
+    ["chart-sec-cmp", "chart-sec-flow", "chart-sec-cumf", "chart-sec-cumx"].forEach(function (id) {
+      var el = $(id);
+      var card = el && el.closest ? el.closest(".card") : null;
+      if (card) card.style.display = stale ? "none" : "";
+    });
+    var pick = document.querySelector(".sec-pick-card");
+    if (pick) pick.style.display = stale ? "none" : "";
+    var sn = $("sec-stale");
+    if (sn) {
+      sn.hidden = !stale;
+      if (stale) {
+        sn.innerHTML = "东财行情接口被限流，板块资金流的 60 天历史停在 <b>" + SEC.meta.asOf +
+          "</b>（最新交易日 " + latestDay + "），三张图先撤了。上方「今日板块资金流 · 新浪口径」是替代来源，" +
+          "图表用新浪快照从 12-02 起逐日累积，攒够天数会自动长出来；东财一解封就自动补回 60 天历史。";
+      }
+    }
     var off = Math.max(0, SEC.dates.length - RANGE);
     var st = secState(off);
     var s = secFind(SEC_CODE);
@@ -2004,7 +2023,8 @@
     var n = SHARE.dates.length - 1;
     var vol = it.vol[n], chg = it.chg[n], idx = it.idx[n];
 
-    $("share-asof").textContent = "截至 " + SHARE.meta.asOf.slice(5) + " · " + it.n + " · " + SHARE.dates.length + " 日";
+    $("share-asof").textContent = "截至 " + SHARE.meta.asOf.slice(5) + " · " + it.n + " · " +
+      SHARE.dates.length + " 日 · 份额 T+1 发布";
 
     var ev = $("share-vol");
     ev.textContent = vol == null ? "–" : vol.toFixed(1);

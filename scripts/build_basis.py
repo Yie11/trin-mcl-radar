@@ -24,11 +24,24 @@ def _get(url, referer="https://finance.sina.com.cn/"):
 def spot_close(n=260):
     url = ("https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=1.000300"
            "&fields1=f1,f2,f3&fields2=f51,f53&klt=101&fqt=1&end=20500101&lmt=%d" % n)
-    d = json.loads(_get(url, "https://quote.eastmoney.com/").decode("utf-8", "ignore"))
+    try:
+        d = json.loads(_get(url, "https://quote.eastmoney.com/").decode("utf-8", "ignore"))
+        out = {}
+        for k in (d.get("data") or {}).get("klines") or []:
+            p = k.split(",")
+            out[p[0]] = float(p[1])
+        if out:
+            return out
+    except Exception:  # noqa: BLE001
+        pass
+    # 东财被限流时回落腾讯（沪深300 日线）
+    tx = ("https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=sh000300,day,,,%d,qfq" % n)
+    d2 = json.loads(_get(tx, "https://gu.qq.com/").decode("utf-8", "ignore"))
+    node = ((d2.get("data") or {}).get("sh000300") or {})
+    rows = node.get("qfqday") or node.get("day") or []
     out = {}
-    for k in (d.get("data") or {}).get("klines") or []:
-        p = k.split(",")
-        out[p[0]] = float(p[1])
+    for row in rows:
+        out[row[0]] = float(row[2])
     return out
 
 

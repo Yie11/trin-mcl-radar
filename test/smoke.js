@@ -50,6 +50,10 @@ const doc = {
   getElementById: (id) => getNode(id),
   addEventListener() {},
   createElement: (t) => mkEl(t),
+  querySelector: () => mkEl(),
+  querySelectorAll: () => [],
+  body: mkEl(),
+  documentElement: mkEl(),
 };
 
 const ctx = {

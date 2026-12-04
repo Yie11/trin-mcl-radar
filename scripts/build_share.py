@@ -115,10 +115,15 @@ def cached_fetch(date):
     if os.path.exists(p):
         try:
             with open(p, encoding="utf-8") as f:
-                return json.load(f)
+                got = json.load(f)
+            if got:
+                return got
+            os.remove(p)  # 空结果多半是「当天还没发布」，删掉重抓
         except Exception:  # noqa: BLE001
             pass
     got = fetch_day(date)
+    if not got:  # 没发布就别写缓存，否则晚上再跑也会命中空值
+        return {}
     with open(p + ".tmp", "w", encoding="utf-8") as f:
         json.dump(got, f, ensure_ascii=False)
     os.replace(p + ".tmp", p)
