@@ -138,13 +138,29 @@ def ema(vals, n):
     return out
 
 
-def rolling_rank(vals, win=250):
+def rolling_max_ratio(vals, win=250, min_obs=60):
+    """当前份额占最近 win 个观测里最高份额的比例（0~100）。"""
+    out = []
+    for i, v in enumerate(vals):
+        if v is None:
+            out.append(None)
+            continue
+        seg = [x for x in vals[max(0, i - win + 1):i + 1] if x is not None]
+        if len(seg) < min_obs:
+            out.append(None)
+            continue
+        mx = max(seg)
+        out.append(round(100.0 * v / mx, 2) if mx > 0 else None)
+    return out
+
+
+def rolling_rank(vals, win=250, min_obs=20):
     """滚动百分位：当前位置在最近 win 个点里的分位（0~100）。"""
     out = []
     for i, v in enumerate(vals):
         lo = max(0, i - win + 1)
         seg = [x for x in vals[lo:i + 1] if x is not None]
-        if len(seg) < 20 or v is None:
+        if len(seg) < min_obs or v is None:
             out.append(None)
             continue
         hi_v, lo_v = max(seg), min(seg)
@@ -176,17 +192,10 @@ def build(days, dry_run=False):
                 chg.append(None)
             else:
                 chg.append(round(vol[i] - vol[i - 1], 2))
-        # 近 20 日累计变化 → 一年滚动百分位 → 3 日 EMA
-        # 直接对「累计份额」取百分位会单调推向 100（份额长期是净增的），
-        # 所以用 20 日滚动窗口的累计变化，它才会在 0~100 之间来回摆。
-        cum, win, buf = [], 20, []
-        for c in chg:
-            buf.append(c)
-            if len(buf) > win:
-                buf.pop(0)
-            seg = [x for x in buf if x is not None]
-            cum.append(round(sum(seg), 2) if seg else None)
-        idx = ema(rolling_rank(cum), 3)
+        # 加仓指数 = 当前份额在近一年份额区间里的位置（0=这一年最低，100=最高），再做 3 日 EMA
+        # 早先试过「用每日变化做百分位」，那是「本周加仓速度」的意思：
+        # 在全年持续赎回的市场里它会常年顶在 90+，和「仓位高低」的直觉正好相反。
+        idx = ema(rolling_max_ratio(vol, 250, 60), 3)
         idx = [None if v is None else round(v, 2) for v in idx]
         out_codes.append({"c": code, "n": name, "vol": vol, "chg": chg, "idx": idx})
 

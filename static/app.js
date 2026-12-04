@@ -2017,22 +2017,21 @@
     $("share-chgt").textContent = d5 == null ? "5 日 –" : "5 日 " + (d5 >= 0 ? "+" : "") + d5.toFixed(1) + " 亿份";
 
     var ei = $("share-idx");
-    var rk = shareRank(it.idx, idx);
     ei.textContent = idx == null ? "–" : idx.toFixed(1);
     ei.className = idx == null ? "" : (idx >= 50 ? "up" : "dn");
-    $("share-idxt").textContent = rk == null ? "样本不足" :
-      "一年 " + Math.round(rk) + "% 分位";
+    $("share-idxt").textContent = idx == null ? "样本不足" :
+      "一年 " + Math.round(idx) + "% 位置";
 
     // 一句话解读
     var words = [];
-    if (idx != null && rk != null) {
-      if (idx >= 75) words.push("<b>处在一年高位</b>：这轮集中申购已经打到区间上沿");
-      else if (idx <= 25) words.push("<b>处在一年低位</b>：份额被赎回得差不多，接近地板");
-      else words.push("处在区间中段（" + Math.round(rk) + "% 分位），方向比位置更重要");
+    if (idx != null) {
+      if (idx >= 75) words.push("<b>份额处在一年高位</b>（" + Math.round(idx) + "%）：接近这一年最多的时候");
+      else if (idx <= 25) words.push("<b>份额处在一年低位</b>（" + Math.round(idx) + "%）：接近这一年最少的时候");
+      else words.push("份额在一年区间的 " + Math.round(idx) + "% 位置");
       var prev5 = it.idx[Math.max(0, n - 5)];
       if (prev5 != null) {
         var dl = idx - prev5;
-        if (Math.abs(dl) >= 3) words.push(dl > 0 ? "近 5 日指数上行 " + dl.toFixed(1) + "，在加仓" : "近 5 日指数下行 " + Math.abs(dl).toFixed(1) + "，在减仓");
+        if (Math.abs(dl) >= 3) words.push(dl > 0 ? "近 5 日往上抬 " + dl.toFixed(1) + "，在申购" : "近 5 日往下掉 " + Math.abs(dl).toFixed(1) + "，在赎回");
         else words.push("近 5 日基本走平，资金没明确方向");
       }
     }
