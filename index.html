@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
@@ -193,6 +193,28 @@
       <div class="card chart-card">
         <div class="chart-title">PCR 与沪深300 <em>PCR 右轴，100 = 多空均衡</em></div>
         <div id="chart-pcr" class="chart"></div>
+      </div>
+    </section>
+
+    <!-- ETF 份额与加仓指数 -->
+    <section class="share" id="share-box" hidden>
+      <div class="chart-head">
+        <h2>ETF 份额变化</h2>
+        <span class="share-asof" id="share-asof"></span>
+      </div>
+      <div class="card share-card">
+        <div class="share-row">
+          <div class="share-kpi"><span>最新份额</span><b id="share-vol">–</b><i id="share-volt">亿份</i></div>
+          <div class="share-kpi"><span>今日变化</span><b id="share-chg">–</b><i id="share-chgt">–</i></div>
+          <div class="share-kpi"><span>加仓指数</span><b id="share-idx">–</b><i id="share-idxt">–</i></div>
+        </div>
+        <div class="share-tabs" id="share-tabs"></div>
+        <div class="share-hint" id="share-read">–</div>
+      </div>
+      <div class="card chart-card">
+        <div class="chart-title">份额变化 与 加仓指数 <em>柱=每日份额变化（亿份），线=加仓指数（右轴 0~100）</em></div>
+        <div id="chart-share" class="chart"></div>
+        <div class="share-hint2">原始数据是每天的份额增减，噪声很大（一次大额申购就能砸出几十亿份的尖峰），直接看容易被单个交易日带偏。所以先取<b>近 20 日累计份额变化</b>，再算它在<b>近一年里的滚动百分位</b>，最后做 3 日平滑，得到 0~100 的「加仓指数」——它回答的是：这段资金现在的加仓速度，放在一年里算猛还是算轻。份额增加 = 有人在场外申购（机构/国家队常用这条通道），份额减少 = 赎回离场。数据来自上交所每日 ETF 基金份额。</div>
       </div>
     </section>
 

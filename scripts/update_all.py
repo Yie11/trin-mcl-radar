@@ -29,6 +29,7 @@ STEPS = [
     ("板块资金流", ["scripts/sectors_daily.py"], 300),
     ("板块（新浪兜底）", ["scripts/sina_sectors.py"], 120),
     ("期权 PCR", ["scripts/build_pcr.py"], 600),
+    ("ETF 份额", ["scripts/build_share.py"], 300),
     ("资金分层", ["scripts/build_flow.py"], 300),
     ("席位持仓", ["scripts/build_seats.py", "--days", "90"], 900),
 ]
@@ -39,6 +40,7 @@ STEPS_FALLBACK = [
     ("成交额相对值", ["scripts/build_turnover.py"], 120),
     ("板块（新浪兜底）", ["scripts/sina_sectors.py"], 120),
     ("期权 PCR", ["scripts/build_pcr.py"], 600),
+    ("ETF 份额", ["scripts/build_share.py"], 300),
     ("资金分层", ["scripts/build_flow.py"], 300),
     ("席位持仓", ["scripts/build_seats.py", "--days", "90"], 900),
     ("国债逆回购", ["scripts/build_rates.py"], 300),

@@ -156,6 +156,7 @@ def main():
     run("国债逆回购", ["scripts/build_rates.py"], 300)
     run("成交额相对值", ["scripts/build_turnover.py"], 120)
     run("板块新浪兜底", ["scripts/sina_sectors.py"], 120)
+    run("ETF 份额", ["scripts/build_share.py"], 300)
 
     if not args.no_git:
         commit_if_changed()

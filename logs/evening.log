@@ -58,3 +58,39 @@
   OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (20105 bytes)
   已推送
 == 结束 ==
+== 晚间补数据 2026-12-02 21:30:01 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  期权 PCR 已是今天，跳过
+  OK   国债逆回购  20s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2706 bytes)
+  OK   成交额相对值  4s  2026-12-02 总成交 18183 亿（沪 8354 / 深 9828），较上日 -4.3%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (20105 bytes)
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-02 21:45:01 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  期权 PCR 已是今天，跳过
+  OK   国债逆回购  22s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2706 bytes)
+  OK   成交额相对值  4s  2026-12-02 总成交 18183 亿（沪 8354 / 深 9828），较上日 -4.3%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (20105 bytes)
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-02 22:00:02 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  期权 PCR 已是今天，跳过
+  OK   国债逆回购  16s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2706 bytes)
+  OK   成交额相对值  3s  2026-12-02 总成交 18183 亿（沪 8354 / 深 9828），较上日 -4.3%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (20105 bytes)
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-02 22:15:01 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  期权 PCR 已是今天，跳过
+  OK   国债逆回购  17s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2706 bytes)
+  OK   成交额相对值  3s  2026-12-02 总成交 18183 亿（沪 8354 / 深 9828），较上日 -4.3%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (20105 bytes)
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-04 11:41:57 ==
+  当天宽度还缺（history 最新 2026-12-03），先用腾讯源补
+  FAIL 腾讯宽度  超时
+  东财仍被封（板块/利率跳过，明晚再试）

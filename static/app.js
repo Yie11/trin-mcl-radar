@@ -1960,6 +1960,178 @@
     });
   }
 
+  /* ---------- ETF 份额变化 + 加仓指数 ---------- */
+  var SHARE = null;
+  var SHARE_CODE = null;
+
+  function sharePick(code) {
+    if (!SHARE || !SHARE.codes) return null;
+    for (var i = 0; i < SHARE.codes.length; i++) {
+      if (SHARE.codes[i].c === code) return SHARE.codes[i];
+    }
+    return SHARE.codes[0];
+  }
+
+  function shareSum(arr, n) {
+    var t = 0, got = 0;
+    for (var i = Math.max(0, arr.length - n); i < arr.length; i++) {
+      if (arr[i] != null) { t += arr[i]; got += 1; }
+    }
+    return got ? t : null;
+  }
+
+  function shareRank(arr, v) {
+    var seg = arr.filter(function (x) { return x != null; });
+    if (seg.length < 20 || v == null) return null;
+    var lo = Math.min.apply(null, seg), hi = Math.max.apply(null, seg);
+    if (hi - lo < 1e-9) return 50;
+    return 100 * (v - lo) / (hi - lo);
+  }
+
+  function renderShareTabs() {
+    var host = $("share-tabs");
+    if (!host || !SHARE) return;
+    host.innerHTML = SHARE.codes.map(function (it) {
+      return '<button class="share-tab' + (it.c === SHARE_CODE ? " on" : "") + '" data-code="' + it.c + '">' +
+        esc(it.n) + "</button>";
+    }).join("");
+  }
+
+  function renderShare() {
+    if (!SHARE || !SHARE.codes || !SHARE.codes.length) return;
+    var it = sharePick(SHARE_CODE);
+    if (!it) return;
+    var n = SHARE.dates.length - 1;
+    var vol = it.vol[n], chg = it.chg[n], idx = it.idx[n];
+
+    $("share-asof").textContent = "截至 " + SHARE.meta.asOf.slice(5) + " · " + it.n + " · " + SHARE.dates.length + " 日";
+
+    var ev = $("share-vol");
+    ev.textContent = vol == null ? "–" : vol.toFixed(1);
+    $("share-volt").textContent = "亿份";
+
+    var ec = $("share-chg");
+    ec.textContent = chg == null ? "–" : (chg >= 0 ? "+" : "") + chg.toFixed(2);
+    ec.className = chg == null ? "" : (chg >= 0 ? "up" : "dn");
+    var d5 = shareSum(it.chg, 5);
+    $("share-chgt").textContent = d5 == null ? "5 日 –" : "5 日 " + (d5 >= 0 ? "+" : "") + d5.toFixed(1) + " 亿份";
+
+    var ei = $("share-idx");
+    var rk = shareRank(it.idx, idx);
+    ei.textContent = idx == null ? "–" : idx.toFixed(1);
+    ei.className = idx == null ? "" : (idx >= 50 ? "up" : "dn");
+    $("share-idxt").textContent = rk == null ? "样本不足" :
+      "一年 " + Math.round(rk) + "% 分位";
+
+    // 一句话解读
+    var words = [];
+    if (idx != null && rk != null) {
+      if (idx >= 75) words.push("<b>处在一年高位</b>：这轮集中申购已经打到区间上沿");
+      else if (idx <= 25) words.push("<b>处在一年低位</b>：份额被赎回得差不多，接近地板");
+      else words.push("处在区间中段（" + Math.round(rk) + "% 分位），方向比位置更重要");
+      var prev5 = it.idx[Math.max(0, n - 5)];
+      if (prev5 != null) {
+        var dl = idx - prev5;
+        if (Math.abs(dl) >= 3) words.push(dl > 0 ? "近 5 日指数上行 " + dl.toFixed(1) + "，在加仓" : "近 5 日指数下行 " + Math.abs(dl).toFixed(1) + "，在减仓");
+        else words.push("近 5 日基本走平，资金没明确方向");
+      }
+    }
+    if (d5 != null) {
+      words.push(d5 >= 0 ? "近 5 日累计申购 <b>+" + d5.toFixed(1) + " 亿份</b>" : "近 5 日累计赎回 <b>" + d5.toFixed(1) + " 亿份</b>");
+    }
+    $("share-read").innerHTML = words.join("；") + "。";
+
+    drawShareChart(it);
+  }
+
+  function drawShareChart(it) {
+    var c = charts["chart-share"] || mkChart("chart-share");
+    if (!c) return;
+    var off = Math.max(0, SHARE.dates.length - RANGE);
+    var dates = SHARE.dates.slice(off).map(function (d) { return d.slice(5); });
+    var bars = it.chg.slice(off).map(function (v) {
+      return {
+        value: v,
+        itemStyle: { color: v == null ? "#5b6674" : (v >= 0 ? "#ff4d5e" : "#22c55e") }
+      };
+    });
+    var line = it.idx.slice(off).map(function (v) { return v == null ? null : +v.toFixed(1); });
+    c.setOption({
+      grid: { left: 34, right: 36, top: 26, bottom: 24 },
+      legend: {
+        data: ["份额变化", "加仓指数"],
+        top: 0, itemWidth: 12, itemHeight: 8,
+        textStyle: { color: "#8b98a8", fontSize: 9 }
+      },
+      tooltip: {
+        trigger: "axis",
+        backgroundColor: "rgba(18,24,32,.96)", borderColor: "#2a3542",
+        textStyle: { color: "#e8eef6", fontSize: 11 },
+        formatter: function (ps) {
+          var d = ps[0].axisValue, s = d;
+          ps.forEach(function (p) {
+            if (p.seriesName === "份额变化" && p.value != null) {
+              s += "<br/>份额变化 " + (p.value >= 0 ? "+" : "") + (+p.value).toFixed(2) + " 亿份";
+            } else if (p.seriesName === "加仓指数" && p.value != null) {
+              s += "<br/>加仓指数 " + (+p.value).toFixed(1);
+            }
+          });
+          return s;
+        }
+      },
+      xAxis: {
+        type: "category", data: dates, boundaryGap: true,
+        axisLine: { lineStyle: { color: "rgba(255,255,255,.12)" } },
+        axisTick: { show: false },
+        axisLabel: { color: "#8b98a8", fontSize: 9, interval: Math.max(0, Math.floor(dates.length / 6) - 1) }
+      },
+      yAxis: [
+        {
+          type: "value", name: "亿份", nameTextStyle: { color: "#8b98a8", fontSize: 9 },
+          axisLine: { show: false }, axisTick: { show: false },
+          axisLabel: { color: "#8b98a8", fontSize: 9 },
+          splitLine: { lineStyle: { color: "rgba(255,255,255,.06)" } }
+        },
+        {
+          type: "value", min: 0, max: 100, position: "right",
+          axisLine: { show: false }, axisTick: { show: false },
+          axisLabel: { color: "#8b98a8", fontSize: 9 },
+          splitLine: { show: false }
+        }
+      ],
+      series: [
+        { name: "份额变化", type: "bar", data: bars, barMaxWidth: 6 },
+        {
+          name: "加仓指数", type: "line", yAxisIndex: 1, data: line,
+          smooth: true, symbol: "none", connectNulls: true,
+          lineStyle: { color: "#f5c451", width: 1.6 }
+        }
+      ]
+    }, true);
+  }
+
+  function initShare() {
+    loadScript("data/etf_share.js?t=" + Math.floor(Date.now() / 60000), function () {
+      if (!window.ETF_SHARE || !window.ETF_SHARE.codes || !window.ETF_SHARE.codes.length) return;
+      SHARE = window.ETF_SHARE;
+      var box = $("share-box");
+      if (box) box.hidden = false;
+      SHARE_CODE = SHARE.codes[0].c;
+      renderShareTabs();
+      renderShare();
+      var host = $("share-tabs");
+      if (host) {
+        host.addEventListener("click", function (e) {
+          var b = e.target.closest ? e.target.closest(".share-tab") : null;
+          if (!b) return;
+          SHARE_CODE = b.getAttribute("data-code");
+          renderShareTabs();
+          renderShare();
+        });
+      }
+    });
+  }
+
   function boot() {
     if (!DATA || !DATA.days || !DATA.days.length) {
       $("subline").textContent = "暂无数据，请先运行 python scripts/build_history.py";
@@ -1978,6 +2150,7 @@
     setTimeout(initReson, 1000);
     setTimeout(initRates, 1100);
     setTimeout(initFlow, 900);
+    setTimeout(initShare, 1200);
     // 兜底：所有图在布局稳定后再量一次（懒加载的卡片可能初次量到 0 宽）
     setTimeout(function () {
       Object.keys(charts).forEach(function (k) { try { charts[k] && charts[k].resize(); } catch (e) { /* 忽略 */ } });
