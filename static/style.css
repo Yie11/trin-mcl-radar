@@ -594,7 +594,7 @@ td.dn { color: #35d07f; }
 .split-sum b { color: #fff; }
 .split-head {
   display: grid;
-  grid-template-columns: 1.5fr 62px 1fr 62px;
+  grid-template-columns: 1.35fr 58px 1fr 72px;
   gap: 6px;
   font-size: 11px;
   color: #7c8896;
@@ -603,7 +603,7 @@ td.dn { color: #35d07f; }
 }
 .split-row {
   display: grid;
-  grid-template-columns: 1.5fr 62px 1fr 62px;
+  grid-template-columns: 1.35fr 58px 1fr 72px;
   gap: 6px;
   align-items: center;
   padding: 7px 0;
@@ -639,7 +639,11 @@ td.dn { color: #35d07f; }
   color: #b9c4d1;
   font-variant-numeric: tabular-nums;
 }
-.split-amt { text-align: right; color: #9aa7b4; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.split-amt { text-align: right; font-size: 11.5px; font-variant-numeric: tabular-nums; line-height: 1.35; }
+.split-amt b { display: block; font-weight: 600; }
+.split-amt em { display: block; font-style: normal; color: #7f8b98; font-size: 10px; }
+.split-amt.up b { color: #ff8b96; }
+.split-amt.dn b { color: #57d3a1; }
 .tag {
   font-size: 9.5px;
   padding: 1px 4px;

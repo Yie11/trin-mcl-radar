@@ -2202,22 +2202,28 @@
       var maxAbs = 1;
       S.list.forEach(function (it) { maxAbs = Math.max(maxAbs, Math.abs(it.volp || 0)); });
 
-      function avg(g) {
-        var xs = S.list.filter(function (it) { return it.g === g && typeof it.volp === "number"; });
+      function avgOf(g, key) {
+        var xs = S.list.filter(function (it) { return it.g === g && typeof it[key] === "number"; });
         if (!xs.length) return null;
-        return xs.reduce(function (a, b) { return a + b.volp; }, 0) / xs.length;
+        return xs.reduce(function (a, b) { return a + b[key]; }, 0) / xs.length;
       }
-      var bigA = avg("big"), smallA = avg("small");
+      var bigV = avgOf("big", "volp"), smallV = avgOf("small", "volp");
+      var bigC = avgOf("big", "chg"), smallC = avgOf("small", "chg");
       var sumTxt = "";
-      if (bigA != null && smallA != null) {
-        var bigWord = bigA >= 0 ? "放量" : "缩量";
-        var smallWord = smallA >= 0 ? "放量" : "缩量";
-        sumTxt = "<b>大盘权重</b>平均" + bigWord + " " + Math.abs(bigA).toFixed(1) + "%，" +
-                 "<b>小盘</b>平均" + smallWord + " " + Math.abs(smallA).toFixed(1) + "%。";
-        if (bigA < 0 && smallA > 0) sumTxt += "权重在缩量、小盘在放量 —— 典型的小盘超跌反弹结构。";
-        else if (bigA > 0 && smallA < 0) sumTxt += "资金从小盘往权重回流。";
-        else if (bigA < 0 && smallA < 0) sumTxt += "两头都在缩量，反弹缺少增量资金。";
-        else sumTxt += "两头都在放量，属于普涨式增量。";
+      if (bigV != null && smallV != null) {
+        var bigWord = bigV >= 0 ? "放量" : "缩量";
+        var smallWord = smallV >= 0 ? "放量" : "缩量";
+        sumTxt = "<b>大盘权重</b>平均" + bigWord + " " + Math.abs(bigV).toFixed(1) + "%" +
+          (bigC == null ? "" : "（" + (bigC >= 0 ? "涨 " : "跌 ") + Math.abs(bigC).toFixed(2) + "%）") + "，" +
+          " <b>小盘</b>平均" + smallWord + " " + Math.abs(smallV).toFixed(1) + "%" +
+          (smallC == null ? "" : "（" + (smallC >= 0 ? "涨 " : "跌 ") + Math.abs(smallC).toFixed(2) + "%）") + "。";
+        var bigDown = bigC != null && bigC < 0, smallDown = smallC != null && smallC < 0;
+        if (bigV > 0 && smallV > 0 && bigDown && smallDown) sumTxt += "两头都是<b>放量下跌</b>，资金在外逃、抛压集中释放。";
+        else if (bigV > 0 && smallV > 0) sumTxt += "放量上行，属于增量资金进场。";
+        else if (bigV < 0 && smallV < 0 && bigDown && smallDown) sumTxt += "缩量下跌，抛压不大但也看不到承接。";
+        else if (bigV < 0 && smallV > 0) sumTxt += "权重缩量、小盘放量 —— 典型的小盘超跌反弹结构。";
+        else if (bigV > 0 && smallV < 0) sumTxt += "资金从小盘往权重回流。";
+        else sumTxt += "两头都在缩量，缺少增量资金。";
       }
       $("split-sum").innerHTML = sumTxt;
       $("split-asof").textContent = "截至 " + (S.meta.asOf || "").slice(5) + " · 成交量单位 亿手";
@@ -2232,9 +2238,10 @@
           '<span class="split-name"><span class="nm">' + esc(it.n) + '</span>' +
           '<i class="tag ' + tc + '">' + esc(gt) + '</i></span>' +
           '<span class="split-chg ' + (chgUp ? "up" : "dn") + '">' + (it.chg > 0 ? "+" : "") + it.chg + "%</span>" +
-          '<span class="split-track"><i class="' + (up ? "up" : "dn") + '" style="' +
+          '<span class="split-track"><i class="' + (chgUp ? "up" : "dn") + '" style="' +
           (up ? "left:50%;width:" + w + "%" : "right:50%;left:auto;width:" + w + "%") + '"></i></span>' +
-          '<span class="split-amt">' + (it.volp > 0 ? "+" : "") + it.volp + "% · " + it.vol.toFixed(2) + "亿手</span>" +
+          '<span class="split-amt ' + (chgUp ? "up" : "dn") + '"><b>' + (it.volp > 0 ? "+" : "−") +
+          Math.abs(it.volp) + "%</b><em>" + it.vol.toFixed(2) + "亿手</em></span>" +
           '</div>';
       }).join("");
       box.hidden = false;
