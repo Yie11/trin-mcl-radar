@@ -2189,6 +2189,58 @@
     });
   }
 
+
+  // ---------------- 宽基量能分层 ----------------
+  function initSplit() {
+    var box = $("split-box");
+    if (!box) return;
+    loadScript("data/split.js?t=" + Math.floor(Date.now() / 60000), function () {
+      var S = window.SPLIT_DATA;
+      if (!S || !S.list || !S.list.length) return;
+      var G = S.meta.groups || {};
+      var tagCls = { total: "tag-total", big: "tag-big", mid: "tag-mid", small: "tag-small", growth: "tag-growth" };
+      var maxAbs = 1;
+      S.list.forEach(function (it) { maxAbs = Math.max(maxAbs, Math.abs(it.volp || 0)); });
+
+      function avg(g) {
+        var xs = S.list.filter(function (it) { return it.g === g && typeof it.volp === "number"; });
+        if (!xs.length) return null;
+        return xs.reduce(function (a, b) { return a + b.volp; }, 0) / xs.length;
+      }
+      var bigA = avg("big"), smallA = avg("small");
+      var sumTxt = "";
+      if (bigA != null && smallA != null) {
+        var bigWord = bigA >= 0 ? "放量" : "缩量";
+        var smallWord = smallA >= 0 ? "放量" : "缩量";
+        sumTxt = "<b>大盘权重</b>平均" + bigWord + " " + Math.abs(bigA).toFixed(1) + "%，" +
+                 "<b>小盘</b>平均" + smallWord + " " + Math.abs(smallA).toFixed(1) + "%。";
+        if (bigA < 0 && smallA > 0) sumTxt += "权重在缩量、小盘在放量 —— 典型的小盘超跌反弹结构。";
+        else if (bigA > 0 && smallA < 0) sumTxt += "资金从小盘往权重回流。";
+        else if (bigA < 0 && smallA < 0) sumTxt += "两头都在缩量，反弹缺少增量资金。";
+        else sumTxt += "两头都在放量，属于普涨式增量。";
+      }
+      $("split-sum").innerHTML = sumTxt;
+      $("split-asof").textContent = "截至 " + (S.meta.asOf || "").slice(5) + " · 成交量单位 亿手";
+
+      $("split-list").innerHTML = S.list.map(function (it) {
+        var w = Math.min(50, Math.max(2, Math.abs(it.volp || 0) / maxAbs * 50));
+        var up = (it.volp || 0) >= 0;
+        var chgUp = (it.chg || 0) >= 0;
+        var gt = G[it.g] || "";
+        var tc = tagCls[it.g] || "tag-total";
+        return '<div class="split-row">' +
+          '<span class="split-name"><span class="nm">' + esc(it.n) + '</span>' +
+          '<i class="tag ' + tc + '">' + esc(gt) + '</i></span>' +
+          '<span class="split-chg ' + (chgUp ? "up" : "dn") + '">' + (it.chg > 0 ? "+" : "") + it.chg + "%</span>" +
+          '<span class="split-track"><i class="' + (up ? "up" : "dn") + '" style="' +
+          (up ? "left:50%;width:" + w + "%" : "right:50%;left:auto;width:" + w + "%") + '"></i></span>' +
+          '<span class="split-amt">' + (it.volp > 0 ? "+" : "") + it.volp + "% · " + it.vol.toFixed(2) + "亿手</span>" +
+          '</div>';
+      }).join("");
+      box.hidden = false;
+    });
+  }
+
   function boot() {
     if (!DATA || !DATA.days || !DATA.days.length) {
       $("subline").textContent = "暂无数据，请先运行 python scripts/build_history.py";
@@ -2208,6 +2260,7 @@
     setTimeout(initRates, 1100);
     setTimeout(initFlow, 900);
     setTimeout(initShare, 1200);
+    setTimeout(initSplit, 1400);
     // 兜底：所有图在布局稳定后再量一次（懒加载的卡片可能初次量到 0 宽）
     setTimeout(function () {
       Object.keys(charts).forEach(function (k) { try { charts[k] && charts[k].resize(); } catch (e) { /* 忽略 */ } });

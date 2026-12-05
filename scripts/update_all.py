@@ -26,6 +26,7 @@ except Exception:  # noqa: BLE001
 STEPS = [
     ("宽度 TRIN/MCL", ["scripts/daily_update.py"], 300),
     ("成交额相对值", ["scripts/build_turnover.py"], 120),
+    ("宽基量能分层", ["scripts/build_split.py"], 180),
     ("板块资金流", ["scripts/sectors_daily.py"], 300),
     ("板块（新浪兜底）", ["scripts/sina_sectors.py"], 120),
     ("期权 PCR", ["scripts/build_pcr.py"], 600),

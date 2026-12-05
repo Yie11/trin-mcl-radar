@@ -94,3 +94,69 @@
   当天宽度还缺（history 最新 2026-12-03），先用腾讯源补
   FAIL 腾讯宽度  超时
   东财仍被封（板块/利率跳过，明晚再试）
+== 晚间补数据 2026-12-04 19:30:00 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  OK   期权 PCR  25s    588080 科创50ETF易方达  量PCR 0.60  仓PCR 0.63
+  上交所今天的期权统计还没发布（pcr 最新 20261203），稍后定时任务会再试
+  OK   国债逆回购  16s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2703 bytes)
+  OK   成交额相对值  3s  2026-12-04 总成交 20233 亿（沪 9342 / 深 10891），较上日 +24.3%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (37225 bytes)
+  OK   ETF 份额  3s  saved E:\天科大\24183107 考逸\trin-mcl-radar\data\etf_share.js  21740 bytes  249 天  2025-11-25 -> 2026-12-03
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-04 20:45:00 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  OK   期权 PCR  25s    588080 科创50ETF易方达  量PCR 0.60  仓PCR 0.63
+  上交所今天的期权统计还没发布（pcr 最新 20261203），稍后定时任务会再试
+  OK   国债逆回购  16s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2703 bytes)
+  OK   成交额相对值  4s  2026-12-04 总成交 20233 亿（沪 9342 / 深 10891），较上日 +24.3%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (37225 bytes)
+  OK   ETF 份额  5s  saved E:\天科大\24183107 考逸\trin-mcl-radar\data\etf_share.js  21740 bytes  249 天  2025-11-25 -> 2026-12-03
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-04 21:00:01 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  OK   期权 PCR  25s    588080 科创50ETF易方达  量PCR 0.86  仓PCR 0.61
+  期权 PCR 已补到 2026-12-04
+  OK   国债逆回购  16s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2703 bytes)
+  OK   成交额相对值  4s  2026-12-04 总成交 20233 亿（沪 9342 / 深 10891），较上日 +24.3%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (37225 bytes)
+  OK   ETF 份额  3s  saved E:\天科大\24183107 考逸\trin-mcl-radar\data\etf_share.js  21740 bytes  249 天  2025-11-25 -> 2026-12-03
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-04 21:15:01 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  期权 PCR 已是今天，跳过
+  OK   国债逆回购  16s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2703 bytes)
+  OK   成交额相对值  4s  2026-12-04 总成交 20233 亿（沪 9342 / 深 10891），较上日 +24.3%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (37225 bytes)
+  OK   ETF 份额  3s  saved E:\天科大\24183107 考逸\trin-mcl-radar\data\etf_share.js  21740 bytes  249 天  2025-11-25 -> 2026-12-03
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-04 21:30:01 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  期权 PCR 已是今天，跳过
+  OK   国债逆回购  30s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2703 bytes)
+  OK   成交额相对值  3s  2026-12-04 总成交 20233 亿（沪 9342 / 深 10891），较上日 +24.3%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (37225 bytes)
+  OK   ETF 份额  3s  saved E:\天科大\24183107 考逸\trin-mcl-radar\data\etf_share.js  21740 bytes  249 天  2025-11-25 -> 2026-12-03
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-04 21:45:01 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  期权 PCR 已是今天，跳过
+  OK   国债逆回购  15s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2703 bytes)
+  OK   成交额相对值  4s  2026-12-04 总成交 20233 亿（沪 9342 / 深 10891），较上日 +24.3%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (37225 bytes)
+  OK   ETF 份额  3s  saved E:\天科大\24183107 考逸\trin-mcl-radar\data\etf_share.js  21740 bytes  249 天  2025-11-25 -> 2026-12-03
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-04 22:00:01 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  期权 PCR 已是今天，跳过
+  OK   国债逆回购  16s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2703 bytes)
+  OK   成交额相对值  4s  2026-12-04 总成交 20233 亿（沪 9342 / 深 10891），较上日 +24.3%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (37225 bytes)
+  OK   ETF 份额  2s  saved E:\天科大\24183107 考逸\trin-mcl-radar\data\etf_share.js  21740 bytes  249 天  2025-11-25 -> 2026-12-03
+  已推送
+== 结束 ==

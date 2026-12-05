@@ -581,3 +581,77 @@ td.dn { color: #35d07f; }
   border: 1px solid rgba(224, 155, 61, 0.28);
   border-radius: 12px;
 }
+
+/* ---------- 宽基量能分层 ---------- */
+.split { margin-top: 16px; }
+.split-card { padding: 12px 13px 10px; }
+.split-sum {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: #cfd9e5;
+  padding: 2px 2px 8px;
+}
+.split-sum b { color: #fff; }
+.split-head {
+  display: grid;
+  grid-template-columns: 1.5fr 62px 1fr 62px;
+  gap: 6px;
+  font-size: 11px;
+  color: #7c8896;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255,255,255,.06);
+}
+.split-row {
+  display: grid;
+  grid-template-columns: 1.5fr 62px 1fr 62px;
+  gap: 6px;
+  align-items: center;
+  padding: 7px 0;
+  border-bottom: 1px dashed rgba(255,255,255,.05);
+  font-size: 12.5px;
+}
+.split-row:last-child { border-bottom: 0; }
+.split-name { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.split-name .nm { color: #e6edf6; font-weight: 600; white-space: nowrap; }
+.split-chg { text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; }
+.split-chg.up { color: #ff6b7a; }
+.split-chg.dn { color: #35c48a; }
+.split-track {
+  position: relative;
+  height: 9px;
+  border-radius: 5px;
+  background: rgba(255,255,255,.05);
+  overflow: hidden;
+}
+.split-track:after { content: ""; position: absolute; left: 50%; top: -3px; bottom: -3px; width: 1px; background: rgba(255,255,255,.18); }
+.split-track i {
+  position: absolute;
+  top: 0; bottom: 0;
+  left: 50%;
+  border-radius: 4px;
+}
+.split-track i.up { background: linear-gradient(90deg, rgba(255,77,94,.45), rgba(255,77,94,.95)); }
+.split-track i.dn { background: linear-gradient(90deg, rgba(53,196,138,.45), rgba(53,196,138,.95)); }
+.split-volp {
+  position: absolute;
+  top: -1px;
+  font-size: 9.5px;
+  color: #b9c4d1;
+  font-variant-numeric: tabular-nums;
+}
+.split-amt { text-align: right; color: #9aa7b4; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.tag {
+  font-size: 9.5px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.tag-big { color: #7fb2ff; background: rgba(77,141,255,.14); }
+.tag-mid { color: #5fd0c8; background: rgba(95,208,200,.14); }
+.tag-small { color: #ffb066; background: rgba(255,176,102,.14); }
+.tag-growth { color: #c79bff; background: rgba(199,155,255,.14); }
+.tag-total { color: #9aa7b4; background: rgba(154,167,180,.14); }
+.split-hint { font-size: 11.5px; line-height: 1.7; color: #8d9aa8; padding: 8px 4px 0; }
+.split-hint b.up { color: #ff8b96; }
+.split-hint b.dn { color: #57d3a1; }

@@ -155,6 +155,7 @@ def main():
             print("  期权 PCR 已补到 %s" % today(), flush=True)
     run("国债逆回购", ["scripts/build_rates.py"], 300)
     run("成交额相对值", ["scripts/build_turnover.py"], 120)
+    run("宽基量能分层", ["scripts/build_split.py"], 180)
     run("板块新浪兜底", ["scripts/sina_sectors.py"], 120)
     run("ETF 份额", ["scripts/build_share.py"], 300)
 
