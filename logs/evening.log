@@ -171,3 +171,60 @@
   OK   ETF 份额  3s  saved E:\天科大\24183107 考逸\trin-mcl-radar\data\etf_share.js  21743 bytes  249 天  2025-11-26 -> 2026-12-04
   已推送
 == 结束 ==
+== 晚间补数据 2026-12-07 20:45:00 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  OK   期权 PCR  34s    588080 科创50ETF易方达  量PCR 0.86  仓PCR 0.61
+  上交所今天的期权统计还没发布（pcr 最新 20261204），稍后定时任务会再试
+  OK   国债逆回购  19s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2707 bytes)
+  OK   成交额相对值  4s  2026-12-07 总成交 15743 亿（沪 7332 / 深 8411），较上日 -22.2%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   量 TRIN  3s  最新 2026-12-07  量TRIN 0.522  涨/1555 跌/3886
+  OK   宽基量能分层  2s    科创50     成长     涨跌   -2.4%  量能  -24.9%  成交量 0.09 亿手
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (45641 bytes)
+  OK   ETF 份额  3s  saved E:\天科大\24183107 考逸\trin-mcl-radar\data\etf_share.js  21743 bytes  249 天  2025-11-26 -> 2026-12-04
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-07 21:00:01 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  OK   期权 PCR  37s    588080 科创50ETF易方达  量PCR 0.93  仓PCR 0.59
+  期权 PCR 已补到 2026-12-07
+  OK   国债逆回购  20s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2707 bytes)
+  OK   成交额相对值  4s  2026-12-07 总成交 15743 亿（沪 7332 / 深 8411），较上日 -22.2%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   量 TRIN  3s  最新 2026-12-07  量TRIN 0.522  涨/1555 跌/3886
+  OK   宽基量能分层  2s    科创50     成长     涨跌   -2.4%  量能  -24.9%  成交量 0.09 亿手
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (45641 bytes)
+  OK   ETF 份额  3s  saved E:\天科大\24183107 考逸\trin-mcl-radar\data\etf_share.js  21743 bytes  249 天  2025-11-26 -> 2026-12-04
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-07 21:15:01 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  期权 PCR 已是今天，跳过
+  OK   国债逆回购  16s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2707 bytes)
+  OK   成交额相对值  3s  2026-12-07 总成交 15743 亿（沪 7332 / 深 8411），较上日 -22.2%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   量 TRIN  3s  最新 2026-12-07  量TRIN 0.522  涨/1555 跌/3886
+  OK   宽基量能分层  2s    科创50     成长     涨跌   -2.4%  量能  -24.9%  成交量 0.09 亿手
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (45641 bytes)
+  OK   ETF 份额  3s  saved E:\天科大\24183107 考逸\trin-mcl-radar\data\etf_share.js  21743 bytes  249 天  2025-11-26 -> 2026-12-04
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-07 21:30:01 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  期权 PCR 已是今天，跳过
+  OK   国债逆回购  16s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2707 bytes)
+  OK   成交额相对值  4s  2026-12-07 总成交 15743 亿（沪 7332 / 深 8411），较上日 -22.2%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   量 TRIN  3s  最新 2026-12-07  量TRIN 0.522  涨/1555 跌/3886
+  OK   宽基量能分层  2s    科创50     成长     涨跌   -2.4%  量能  -24.9%  成交量 0.09 亿手
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (45641 bytes)
+  OK   ETF 份额  3s  saved E:\天科大\24183107 考逸\trin-mcl-radar\data\etf_share.js  21743 bytes  249 天  2025-11-26 -> 2026-12-04
+  已推送
+== 结束 ==
+== 晚间补数据 2026-12-07 21:45:01 ==
+  东财仍被封（板块/利率跳过，明晚再试）
+  期权 PCR 已是今天，跳过
+  OK   国债逆回购  15s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\rates.js (2707 bytes)
+  OK   成交额相对值  4s  2026-12-07 总成交 15743 亿（沪 7332 / 深 8411），较上日 -22.2%  -> E:\天科大\24183107 考逸\trin-mcl-radar\data\turnover.js (7KB)
+  OK   量 TRIN  3s  最新 2026-12-07  量TRIN 0.522  涨/1555 跌/3886
+  OK   宽基量能分层  2s    科创50     成长     涨跌   -2.4%  量能  -24.9%  成交量 0.09 亿手
+  OK   板块新浪兜底  0s  written E:\天科大\24183107 考逸\trin-mcl-radar\data\sina_sectors.js (45641 bytes)
+  OK   ETF 份额  2s  saved E:\天科大\24183107 考逸\trin-mcl-radar\data\etf_share.js  21743 bytes  249 天  2025-11-26 -> 2026-12-04
+  已推送
+== 结束 ==
