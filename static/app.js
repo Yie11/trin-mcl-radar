@@ -4,6 +4,7 @@
 
   var DATA = window.RADAR_DATA || null;
   var RANGE = 40;
+  var TV = window.TRIN_VOL || null;
   var charts = {};
 
   var C = {
@@ -221,7 +222,9 @@
         textStyle: { color: "#e8eef6", fontSize: 11 },
         formatter: function (ps) {
           var d = days[ps[0].dataIndex];
+          var tvv = trinVolAt(d.date);
           return d.date + "<br/>TRIN <b>" + num(d.trin, 2) + "</b> " + trinZone(d.trin)[0] +
+                 (tvv == null ? "" : "<br/>量 TRIN " + num(tvv, 2)) +
                  "<br/>家数比 " + num(d.numRatio, 2) + " · 金额比 " + num(d.amtRatio, 2);
         }
       },
@@ -242,8 +245,48 @@
           label: { formatter: "1.0", color: "#9aa6b5", fontSize: 9, position: "insideStartTop", backgroundColor: "rgba(8,11,16,.72)", padding: [2, 4], borderRadius: 3 },
           data: [{ yAxis: 1 }]
         }
-      }]
+      }].concat(TV && TV.dates && TV.dates.length ? [{
+        name: "量TRIN", type: "line", symbol: "none", smooth: false, connectNulls: true,
+        z: 5, lineStyle: { color: "#f0b063", width: 1.4, type: "dashed" },
+        itemStyle: { color: "#f0b063" },
+        data: days.map(function (d) { return trinVolAt(d.date); })
+      }] : [])
     }, true);
+  }
+
+  /* 量 TRIN（成交量口径，数据来自 data/trin_vol.js） */
+  function trinVolAt(date) {
+    if (!TV || !TV.dates) return null;
+    if (!TV._m) {
+      TV._m = {};
+      for (var i = 0; i < TV.dates.length; i++) TV._m[TV.dates[i]] = TV.trinv[i];
+    }
+    var v = TV._m[date];
+    return (v == null || isNaN(v)) ? null : v;
+  }
+
+  function renderTrinVol() {
+    if (!TV || !TV.dates || !TV.dates.length) return;
+    var last = DATA.days[DATA.days.length - 1].date;
+    var v = trinVolAt(last);
+    if (v == null) {
+      for (var i = TV.dates.length - 1; i >= 0; i--) {
+        if (TV.dates[i] <= last && TV.trinv[i] != null) { v = TV.trinv[i]; last = TV.dates[i]; break; }
+      }
+    }
+    if (v == null) return;
+    $("trinv-line").hidden = false;
+    $("trinv-value").textContent = num(v, 2);
+    var prev = null;
+    var idx = TV.dates.indexOf(last);
+    if (idx > 0) prev = TV.trinv[idx - 1];
+    var dl = $("trinv-delta");
+    if (prev == null) { dl.textContent = ""; dl.className = "delta"; }
+    else {
+      var diff = v - prev;
+      dl.textContent = (diff >= 0 ? "+" : "") + diff.toFixed(2);
+      dl.className = "delta " + (diff >= 0 ? "up" : "down");
+    }
   }
 
   function drawMcl(days) {
@@ -2268,6 +2311,12 @@
     setTimeout(initFlow, 900);
     setTimeout(initShare, 1200);
     setTimeout(initSplit, 1400);
+    loadScript("data/trin_vol.js?t=" + Math.floor(Date.now() / 60000), function () {
+      TV = window.TRIN_VOL || null;
+      if (!TV) return;
+      renderTrinVol();
+      drawAll();
+    });
     // 兜底：所有图在布局稳定后再量一次（懒加载的卡片可能初次量到 0 宽）
     setTimeout(function () {
       Object.keys(charts).forEach(function (k) { try { charts[k] && charts[k].resize(); } catch (e) { /* 忽略 */ } });

@@ -133,6 +133,9 @@ h2 { margin: 0; font-size: 13px; font-weight: 600; color: #c7d2e0; }
   margin-top: 8px;
   font-variant-numeric: tabular-nums;
 }
+.hc-sub { margin-top: 5px; font-size: 11px; color: #93a2b3; letter-spacing: .2px; }
+.hc-sub b { color: #f0b063; font-size: 13px; margin-left: 3px; font-variant-numeric: tabular-nums; }
+.hc-sub em { font-style: normal; margin-left: 5px; font-size: 10.5px; }
 .hc-tag {
   display: inline-block;
   align-self: flex-start;

@@ -26,6 +26,7 @@ except Exception:  # noqa: BLE001
 STEPS = [
     ("宽度 TRIN/MCL", ["scripts/daily_update.py"], 300),
     ("成交额相对值", ["scripts/build_turnover.py"], 120),
+    ("量 TRIN", ["scripts/build_trin_vol.py", "--workers", "4"], 900),
     ("宽基量能分层", ["scripts/build_split.py"], 180),
     ("板块资金流", ["scripts/sectors_daily.py"], 300),
     ("板块（新浪兜底）", ["scripts/sina_sectors.py"], 120),
@@ -41,6 +42,7 @@ STEPS = [
 STEPS_FALLBACK = [
     ("宽度 TRIN/MCL（腾讯）", ["scripts/tencent_snapshot.py"], 600),
     ("成交额相对值", ["scripts/build_turnover.py"], 120),
+    ("量 TRIN", ["scripts/build_trin_vol.py", "--workers", "4"], 900),
     ("板块（新浪兜底）", ["scripts/sina_sectors.py"], 120),
     ("期权 PCR", ["scripts/build_pcr.py"], 600),
     ("ETF 份额", ["scripts/build_share.py"], 300),
