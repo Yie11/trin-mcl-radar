@@ -1,0 +1,320 @@
+# -*- coding: utf-8 -*-
+"""盘中快照（腾讯 + 新浪 + 东财三源兜底），存成时间序列。
+
+优先东财（口径最全），东财被封时自动降到腾讯行情（家数/成交额/成交量/指数）
++ 新浪板块（行业净额）。页面底部「午间资金斜率」卡读 data/midday.js。
+
+用法：
+    python scripts/midday.py             # 交易时段抓一次 + 重建页面数据
+    python scripts/midday.py --force     # 非交易时段也抓（调试）
+    python scripts/midday.py --rebuild   # 只用已有快照重建 data/midday.js
+"""
+import io
+import json
+import os
+import sys
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import core  # noqa: E402
+import sectors_daily as sd  # noqa: E402
+import sina_sectors  # noqa: E402
+import tencent_snapshot as tx  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, "data")
+SNAP_DIR = os.path.join(DATA, "midday")
+OUT = os.path.join(DATA, "midday.js")
+TURNOVER = os.path.join(DATA, "turnover.js")
+
+IDX = ("https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2"
+       "&secids=1.000001,0.399001,0.399006,1.000688,1.000852,1.000300,0.899050"
+       "&fields=f2,f3,f6,f12,f14")
+
+TX_IDX = "https://qt.gtimg.cn/q=sh000001,sz399001,sz399006,sh000688,sh000852,sh000300,bj899050"
+TX_IDX_NAMES = ["上证", "深成", "创业板", "科创50", "中证1000", "沪深300", "北证50"]
+
+CURVE = [(9 * 60 + 30, 0.0), (10 * 60, 0.22), (10 * 60 + 30, 0.33),
+         (11 * 60, 0.40), (11 * 60 + 30, 0.45), (13 * 60 + 30, 0.62),
+         (14 * 60, 0.72), (14 * 60 + 30, 0.82), (15 * 60, 0.95)]
+
+
+def expected_share(minute):
+    for i in range(1, len(CURVE)):
+        a, fa = CURVE[i - 1]
+        b, fb = CURVE[i]
+        if minute <= b:
+            if b == a:
+                return fb
+            return fa + (fb - fa) * (minute - a) / float(b - a)
+    return 0.95
+
+
+def jload(path):
+    if not os.path.exists(path):
+        return None
+    s = io.open(path, encoding="utf-8").read()
+    try:
+        return json.loads(s[s.index("=") + 1:].rstrip().rstrip(";"))
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def yesterday_amt():
+    t = jload(TURNOVER)
+    try:
+        return float(t["amt"]["total"][-1])
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def breadth_east():
+    up = down = flat = 0
+    up_amt = down_amt = up_vol = down_vol = 0.0
+    lim_up = lim_down = 0
+    amt = vol = 0.0
+    for diff in core._pages():
+        for it in diff:
+            pct = it.get("f3")
+            if not isinstance(pct, (int, float)):
+                continue
+            a = it.get("f6") if isinstance(it.get("f6"), (int, float)) else 0.0
+            v = it.get("f5") if isinstance(it.get("f5"), (int, float)) else 0.0
+            amt += a
+            vol += v
+            code = it.get("f12") or ""
+            name = it.get("f14") or ""
+            if pct > 0:
+                up += 1
+                up_amt += a
+                up_vol += v
+            elif pct < 0:
+                down += 1
+                down_amt += a
+                down_vol += v
+            else:
+                flat += 1
+            thr = core.limit_threshold(code, name)
+            if pct >= thr - 0.25:
+                lim_up += 1
+            elif pct <= -(thr - 0.25):
+                lim_down += 1
+    return {"up": up, "down": down, "flat": flat, "amt": amt, "vol": vol,
+            "upAmt": up_amt, "downAmt": down_amt,
+            "upVol": up_vol, "downVol": down_vol,
+            "limUp": lim_up, "limDown": lim_down, "src": "东财"}
+
+
+def breadth_tx(codes):
+    up = down = flat = 0
+    up_amt = down_amt = up_vol = down_vol = 0.0
+    lim_up = lim_down = 0
+    amt = vol = 0.0
+    for i in range(0, len(codes), tx.BATCH):
+        chunk = codes[i:i + tx.BATCH]
+        q = ",".join(tx.tencent_code(c, m) for c, m in chunk)
+        try:
+            s = tx._get(tx.QUOTE + q)
+        except Exception:  # noqa: BLE001
+            continue
+        for seg in s.split(";"):
+            if '"' not in seg:
+                continue
+            f = seg.split('"')[1].split("~")
+            if len(f) < 38:
+                continue
+            try:
+                price = float(f[3])
+                pct = float(f[32])
+                a = float(f[37]) * 1e4
+                v = float(f[36])
+            except ValueError:
+                continue
+            if price <= 0 or a <= 0:
+                continue
+            amt += a
+            vol += v
+            code = f[2]
+            name = f[1]
+            if pct > 0:
+                up += 1
+                up_amt += a
+                up_vol += v
+            elif pct < 0:
+                down += 1
+                down_amt += a
+                down_vol += v
+            else:
+                flat += 1
+            thr = core.limit_threshold(code, name)
+            if pct >= thr - 0.25:
+                lim_up += 1
+            elif pct <= -(thr - 0.25):
+                lim_down += 1
+        time.sleep(0.2)
+    return {"up": up, "down": down, "flat": flat, "amt": amt, "vol": vol,
+            "upAmt": up_amt, "downAmt": down_amt,
+            "upVol": up_vol, "downVol": down_vol,
+            "limUp": lim_up, "limDown": lim_down, "src": "腾讯"}
+
+
+def indices():
+    try:
+        d = json.loads(core._get(IDX))
+        names = {"1.000001": "上证", "0.399001": "深成", "0.399006": "创业板",
+                 "1.000688": "科创50", "1.000852": "中证1000", "1.000300": "沪深300",
+                 "0.899050": "北证50"}
+        out = {}
+        for it in (d.get("data") or {}).get("diff") or []:
+            k = it.get("f12")
+            if k in names:
+                out[names[k]] = {"pct": it.get("f3") if isinstance(it.get("f3"), (int, float)) else None,
+                                 "amt": round((it.get("f6") or 0) / 1e8, 1)}
+        if len(out) >= 5:
+            return out
+    except Exception:  # noqa: BLE001
+        pass
+    out = {}
+    try:
+        s = tx._get(TX_IDX)
+        for i, seg in enumerate(s.split(";")):
+            if '"' not in seg:
+                continue
+            f = seg.split('"')[1].split("~")
+            if len(f) < 38 or i >= len(TX_IDX_NAMES):
+                continue
+            try:
+                out[TX_IDX_NAMES[i]] = {"pct": float(f[32]),
+                                        "amt": round(float(f[37]) / 1e4, 1)}
+            except ValueError:
+                continue
+    except Exception:  # noqa: BLE001
+        pass
+    return out
+
+
+def sectors():
+    """返回 (行业板块净额 list, 数据源)。东财优先，失败切新浪。"""
+    try:
+        bs = sd.fetch_boards(log=lambda *a: None)
+        rows = [{"n": b["n"], "f": round(b["flow"] / 1e8, 2), "r": b.get("ratio"),
+                 "p": b.get("pct")}
+                for b in bs.values() if b.get("kind") == "ind"
+                and isinstance(b.get("flow"), (int, float))]
+        if rows:
+            rows.sort(key=lambda x: x["f"], reverse=True)
+            return rows, "东财·主力净流入"
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        data = sina_sectors.fetch(0)
+        rows = [{"n": it.get("name"), "f": round(float(it.get("netamount") or 0) / 1e8, 2),
+                 "r": None, "p": float(it.get("avg_changeratio") or 0) * 100}
+                for it in data if it.get("name")]
+        rows.sort(key=lambda x: x["f"], reverse=True)
+        return rows, "新浪·净额(流入−流出)"
+    except Exception:  # noqa: BLE001
+        return [], "无"
+
+
+def snapshot():
+    b = None
+    try:
+        b = breadth_east()
+    except Exception:  # noqa: BLE001
+        b = None
+    if not b or b["up"] + b["down"] < 1000:
+        print("  东财不可用，改腾讯行情")
+        b = breadth_tx(tx.universe())
+    if b["up"] + b["down"] == 0:
+        raise RuntimeError("快照为空")
+    idx = indices()
+    rows, src = sectors()
+    now = time.localtime()
+    up, down = b["up"], b["down"]
+    return {
+        "t": time.strftime("%H:%M", now),
+        "up": up, "down": down, "flat": b["flat"],
+        "amt": round(b["amt"] / 1e8, 1), "vol": round(b["vol"] / 1e8, 2),
+        "trin": round((up / down) / (b["upAmt"] / b["downAmt"]), 3) if down and b["downAmt"] else None,
+        "trinv": round((up / down) / (b["upVol"] / b["downVol"]), 3) if down and b["downVol"] else None,
+        "limUp": b["limUp"], "limDown": b["limDown"],
+        "flow": round(sum(r["f"] for r in rows), 1) if rows else None,
+        "src": b["src"] + " / " + src,
+        "top": rows[:5], "bot": rows[-5:][::-1],
+        "idx": idx,
+    }
+
+
+def save(snap):
+    day = time.strftime("%Y-%m-%d")
+    if not os.path.isdir(SNAP_DIR):
+        os.makedirs(SNAP_DIR)
+    p = os.path.join(SNAP_DIR, day + ".json")
+    data = {"date": day, "points": []}
+    if os.path.exists(p):
+        try:
+            data = json.load(io.open(p, encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            pass
+    pts = [x for x in data.get("points", []) if x.get("t") != snap["t"]]
+    pts.append(snap)
+    pts.sort(key=lambda x: x["t"])
+    data["points"] = pts
+    io.open(p, "w", encoding="utf-8").write(json.dumps(data, ensure_ascii=False))
+    print("写入 %s 第 %d 个快照 %s" % (p, len(pts), snap["t"]))
+
+
+def build_js():
+    days = {}
+    if os.path.isdir(SNAP_DIR):
+        for fn in sorted(os.listdir(SNAP_DIR)):
+            if not fn.endswith(".json"):
+                continue
+            try:
+                d = json.load(io.open(os.path.join(SNAP_DIR, fn), encoding="utf-8"))
+            except Exception:  # noqa: BLE001
+                continue
+            if d.get("points"):
+                days[d["date"]] = d["points"]
+    dates = sorted(days)[-40:]
+    payload = {
+        "meta": {
+            "generatedAt": time.strftime("%Y-%m-%d %H:%M"),
+            "asOf": dates[-1] if dates else None,
+            "yesterdayAmt": yesterday_amt(),
+            "note": "量能比 = 当前累计成交额 ÷ 昨日全天成交额；括号里是「按 A 股日内成交分布，"
+                    "这个时点通常已经完成多少」。",
+        },
+        "dates": dates,
+        "days": {d: days[d] for d in dates},
+    }
+    body = "window.MIDDAY=" + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";"
+    tmp = OUT + ".tmp"
+    io.open(tmp, "w", encoding="utf-8").write(body)
+    os.replace(tmp, OUT)
+    print("saved %s  %d 天" % (OUT, len(dates)))
+
+
+def main():
+    try:
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+    except Exception:  # noqa: BLE001
+        pass
+    if "--rebuild" not in sys.argv:
+        t = time.localtime()
+        hhmm = t.tm_hour * 100 + t.tm_min
+        if (hhmm < 930 or (1131 < hhmm < 1300) or hhmm > 1500) and "--force" not in sys.argv:
+            print("现在不是交易时段（%s），只重建页面数据" % time.strftime("%H:%M"))
+            build_js()
+            return
+        snap = snapshot()
+        save(snap)
+        print("上证 %s  涨%d 跌%d  成交 %.0f 亿  量TRIN %s  主力净流入 %s 亿  [%s]" % (
+            (snap["idx"].get("上证") or {}).get("pct"), snap["up"], snap["down"],
+            snap["amt"], snap["trinv"], snap["flow"], snap["src"]))
+    build_js()
+
+
+if __name__ == "__main__":
+    main()

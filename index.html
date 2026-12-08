@@ -338,6 +338,21 @@
       </div>
     </section>
 
+    <!-- 盘中资金斜率 -->
+    <section class="card midday" id="midday-box" hidden>
+      <div class="chart-title">盘中资金斜率 <em id="midday-asof"></em></div>
+      <div class="md-kpi" id="md-kpi"></div>
+      <div class="md-rows" id="md-rows"></div>
+      <div class="md-line" id="md-line"></div>
+      <div class="md-verdict" id="md-verdict"></div>
+      <div class="split-hint2" id="md-note">
+        量能比 = 当前累计成交额 ÷ 昨日全天成交额，括号里是「按 A 股日内成交分布，这个时点通常已经完成多少」，
+        超过 1.1 倍算放量、低于 0.9 倍算缩量。每分钟成交额是把相邻两个快照相减得到的斜率——
+        斜率在掉、指数还在涨，就是「涨得越来越没量」，下午容易回落；斜率抬、红盘率也抬，才是有资金接的进攻。
+        快照只在电脑开机且到点时才抓，缺时间点很正常。
+      </div>
+    </section>
+
     <!-- 说明 -->
     <section class="card about">
       <h2>指标说明</h2>

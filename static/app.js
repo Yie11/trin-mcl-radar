@@ -1945,6 +1945,133 @@
     }, true);
   }
 
+  /* ---------------- 盘中资金斜率 ---------------- */
+  var MD = null;
+
+  function mdMins(t) {
+    var a = t.split(":");
+    return parseInt(a[0], 10) * 60 + parseInt(a[1], 10);
+  }
+
+  function mdPct(v, d) {
+    if (v == null || isNaN(v)) return "--";
+    return (v > 0 ? "+" : "") + v.toFixed(d == null ? 2 : d);
+  }
+
+  function renderMidday() {
+    if (!MD || !MD.days) return;
+    var dates = MD.dates || [];
+    if (!dates.length) return;
+    var day = dates[dates.length - 1];
+    var pts = MD.days[day] || [];
+    if (!pts.length) return;
+    var box = $("midday-box");
+    if (!box) return;
+    box.hidden = false;
+
+    var yest = MD.meta && MD.meta.yesterdayAmt;
+    var last = pts[pts.length - 1];
+    var ratio = yest ? last.amt / yest : null;
+    var exp = expectedShare(mdMins(last.t));
+    var volState = ratio == null ? "未知" : (ratio > exp * 1.1 ? "放量" : (ratio < exp * 0.9 ? "缩量" : "正常"));
+    var redRate = (last.up + last.down) ? last.up / (last.up + last.down) : null;
+    var idxBig = last.idx && last.idx["沪深300"] ? last.idx["沪深300"].pct : null;
+    var idxSmall = last.idx && last.idx["中证1000"] ? last.idx["中证1000"].pct : null;
+
+    $("midday-asof").textContent = day + " · " + pts.length + " 个快照 · " + (last.src || "");
+
+    var kpi = [
+      ["量能比", ratio == null ? "--" : ratio.toFixed(2), "(" + (exp * 100).toFixed(0) + "% 常规) " + volState],
+      ["红盘率", redRate == null ? "--" : (redRate * 100).toFixed(1) + "%", last.up + " / " + last.down],
+      ["主力净流入", last.flow == null ? "--" : mdPct(last.flow, 1) + " 亿", "板块合计"],
+      ["量 TRIN", last.trinv == null ? "--" : last.trinv.toFixed(2), "额 " + (last.trin == null ? "--" : last.trin.toFixed(2))]
+    ];
+    $("md-kpi").innerHTML = kpi.map(function (k) {
+      var cls = /放量|^\+/.test(k[2]) ? "up" : (/(缩量|^-)/.test(k[2]) ? "dn" : "");
+      return '<div class="md-k"><span>' + k[0] + '</span><b>' + k[1] + '</b><em>' + k[2] + "</em></div>";
+    }).join("");
+
+    var rows = ['<div class="md-row hd"><span>时间</span><span>上证</span><span>涨/跌</span><span>累计成交</span><span>亿/分钟</span></div>'];
+    for (var i = 0; i < pts.length; i++) {
+      var it = pts[i];
+      var per = "";
+      if (i > 0) {
+        var dm = mdMins(it.t) - mdMins(pts[i - 1].t);
+        if (dm > 0) per = ((it.amt - pts[i - 1].amt) / dm).toFixed(1);
+      }
+      var sp = it.idx && it.idx["上证"] ? it.idx["上证"].pct : null;
+      rows.push('<div class="md-row"><span>' + it.t + "</span>" +
+        '<span class="' + (sp > 0 ? "up" : "dn") + '">' + mdPct(sp) + "</span>" +
+        "<span>" + it.up + "/" + it.down + "</span>" +
+        "<span>" + it.amt.toFixed(0) + " 亿</span>" +
+        "<span>" + per + "</span></div>");
+    }
+    $("md-rows").innerHTML = rows.join("");
+
+    // 斜率：优先比最后两段
+    var line = [];
+    if (pts.length >= 2) {
+      var a = pts[0], b = last;
+      var mins = mdMins(b.t) - mdMins(a.t);
+      if (mins > 0) {
+        line.push(a.t + "→" + b.t + " 平均每分钟 <b>" + ((b.amt - a.amt) / mins).toFixed(1) + "</b> 亿");
+      }
+      if (pts.length >= 3) {
+        var q1 = pts[pts.length - 3], q2 = pts[pts.length - 2], q3 = pts[pts.length - 1];
+        var d1 = mdMins(q2.t) - mdMins(q1.t);
+        var d2 = mdMins(q3.t) - mdMins(q2.t);
+        if (d1 > 0 && d2 > 0) {
+          var r1 = (q2.amt - q1.amt) / d1;
+          var r2 = (q3.amt - q2.amt) / d2;
+          if (r1 > 0) {
+            var acc = r2 / r1 - 1;
+            line.push("最后一段(" + q2.t + "→" + q3.t + ") 每分钟 " + r2.toFixed(1) + " 亿，比上一段" +
+              (acc >= 0 ? "加快 " : "放缓 ") + Math.abs(acc * 100).toFixed(0) + "%");
+          }
+        }
+      }
+      if (idxBig != null && idxSmall != null) {
+        line.push("权重(300) " + mdPct(idxBig) + "% / 小盘(1000) " + mdPct(idxSmall) + "%",
+          idxSmall > idxBig ? "→ 小盘更强（进攻型）" : "→ 权重更强（防守型）");
+      }
+    }
+    $("md-line").innerHTML = line.length ? line.join("；") : "只有一个快照，还看不出斜率。";
+
+    // 结论
+    var tag, txt;
+    if (volState === "放量" && redRate != null && redRate > 0.6) {
+      tag = "进攻"; txt = "放量 + 普涨，钱是真进来了。下午重点看斜率能不能维持，回踩不破上午低点可以接。";
+    } else if (volState === "放量" && redRate != null && redRate < 0.4) {
+      tag = "杀跌放量"; txt = "放量下跌，抛压集中释放。别接飞刀，等成交额明显缩下来再看。";
+    } else if (volState === "缩量" && redRate != null && redRate > 0.6) {
+      tag = "缩量上涨"; txt = "涨得广但没量，多半是超跌反抽。下午冲高容易回落，别追高。";
+    } else if (volState === "缩量") {
+      tag = "缩量阴跌"; txt = "没量的下跌，杀跌动能有限但也没人接。观望为主。";
+    } else {
+      tag = "中性"; txt = "量能正常、涨跌参差，等下午 14:30 那一次快照确认方向。";
+    }
+    $("md-verdict").innerHTML = '<span class="tag">' + tag + '</span>' + txt;
+  }
+
+  function expectedShare(m) {
+    var C = [[570, 0], [600, 0.22], [630, 0.33], [660, 0.40], [690, 0.45],
+             [810, 0.62], [840, 0.72], [870, 0.82], [900, 0.95]];
+    for (var i = 1; i < C.length; i++) {
+      if (m <= C[i][0]) {
+        var a = C[i - 1], b = C[i];
+        return b[0] === a[0] ? b[1] : a[1] + (b[1] - a[1]) * (m - a[0]) / (b[0] - a[0]);
+      }
+    }
+    return 0.95;
+  }
+
+  function initMidday() {
+    loadScript("data/midday.js?t=" + Math.floor(Date.now() / 60000), function () {
+      MD = window.MIDDAY || null;
+      if (MD) renderMidday();
+    });
+  }
+
   function drawAll() {
     if (!DATA || !DATA.days || !DATA.days.length) return;
     var all = DATA.days;
@@ -2311,6 +2438,7 @@
     setTimeout(initFlow, 900);
     setTimeout(initShare, 1200);
     setTimeout(initSplit, 1400);
+    setTimeout(initMidday, 1500);
     loadScript("data/trin_vol.js?t=" + Math.floor(Date.now() / 60000), function () {
       TV = window.TRIN_VOL || null;
       if (!TV) return;
