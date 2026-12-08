@@ -14,6 +14,7 @@ import json
 import os
 import sys
 import time
+import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import core  # noqa: E402
@@ -238,6 +239,83 @@ def sectors():
         return [], "无"
 
 
+MIN_URL = "https://web.ifzq.gtimg.cn/appstock/app/minute/query?code=%s"
+SLOT_TIMES = ["10:02", "11:02", "11:32", "13:32", "14:32", "15:00"]
+
+
+def minute_curve(code):
+    """腾讯分时：返回 {HHMM: (价格, 累计成交额元, 昨收)}。"""
+    try:
+        raw = urllib.request.urlopen(MIN_URL % code, timeout=20).read()
+        d = json.loads(raw.decode("utf-8", "ignore"))
+        node = d["data"][code]
+        rows = node["data"]["data"] or []
+        qt = node["qt"][code]
+        prev = float(qt[4]) if len(qt) > 4 and qt[4] else None
+    except Exception:  # noqa: BLE001
+        return {}
+    out = {}
+    for row in rows:
+        try:
+            parts = row.split(" ")
+            out[parts[0]] = (float(parts[1]), float(parts[3]), prev)
+        except Exception:  # noqa: BLE001
+            continue
+    return out
+
+
+def backfill_minutes(day):
+    """把当天 5 个时点的累计成交额（两市合计）补成快照点。
+    这些点只有成交额与指数涨跌，没有涨跌家数（分时接口不提供历史家数）。"""
+    sh = minute_curve("sh000001")
+    sz = minute_curve("sz399001")
+    if not sh or not sz:
+        return []
+    keys = sorted(sh.keys())
+    made = []
+    for hhmm in SLOT_TIMES:
+        k = hhmm.replace(":", "")
+        if k not in sh or k not in sz:
+            # 取该时刻之前最近的一条
+            prior = [x for x in keys if x <= k]
+            if not prior:
+                continue
+            k = prior[-1]
+        p_sh, a_sh, prev_sh = sh[k]
+        p_sz, a_sz, prev_sz = sz[k]
+        amt = (a_sh + a_sz) / 1e8
+        idx = {}
+        if prev_sh:
+            idx["上证"] = {"pct": round(p_sh / prev_sh * 100 - 100, 2), "amt": round(a_sh / 1e8, 1)}
+        if prev_sz:
+            idx["深成"] = {"pct": round(p_sz / prev_sz * 100 - 100, 2), "amt": round(a_sz / 1e8, 1)}
+        made.append({"t": hhmm, "amt": round(amt, 1), "up": None, "down": None, "flat": None,
+                     "trin": None, "trinv": None, "limUp": None, "limDown": None,
+                     "flow": None, "idx": idx, "src": "腾讯分时", "vol": None})
+    return made
+
+
+def merge_points(day, extra):
+    path = os.path.join(SNAP_DIR, day + ".json")
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        data = {"date": day, "points": []}
+    by = {p["t"]: p for p in data.get("points") or []}
+    for p in extra:
+        old = by.get(p["t"])
+        if old and old.get("up") is not None:
+            # 已有真实口径的完整快照，只补它缺的成交额
+            old.setdefault("amt", p["amt"])
+            old.setdefault("idx", p["idx"])
+            continue
+        by[p["t"]] = p
+    data["points"] = [by[k] for k in sorted(by)]
+    os.makedirs(SNAP_DIR, exist_ok=True)
+    json.dump(data, open(path, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
+    return len(data["points"])
+
+
 def snapshot():
     b = None
     try:
@@ -326,6 +404,17 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:  # noqa: BLE001
         pass
+    if "--from-minute" in sys.argv:
+        h = jload(HISTORY)
+        try:
+            day = h["days"][-1]["date"]
+        except Exception:  # noqa: BLE001
+            day = time.strftime("%Y-%m-%d")
+        made = backfill_minutes(day)
+        n = merge_points(day, made)
+        print("分时回填 %s：补 %d 个时点，共 %d 点" % (day, len(made), n))
+        build_js()
+        return
     if "--rebuild" not in sys.argv:
         t = time.localtime()
         hhmm = t.tm_hour * 100 + t.tm_min

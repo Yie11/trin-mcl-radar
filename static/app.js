@@ -2007,9 +2007,10 @@
         if (dm > 0) per = ((it.amt - pts[i - 1].amt) / dm).toFixed(1);
       }
       var sp = it.idx && it.idx["上证"] ? it.idx["上证"].pct : null;
+      var ud = (it.up == null || it.down == null) ? "—" : it.up + "/" + it.down;
       rows.push('<div class="md-row"><span>' + it.t + "</span>" +
         '<span class="' + (sp > 0 ? "up" : "dn") + '">' + mdPct(sp) + "</span>" +
-        "<span>" + it.up + "/" + it.down + "</span>" +
+        "<span>" + ud + "</span>" +
         "<span>" + it.amt.toFixed(0) + " 亿</span>" +
         "<span>" + per + "</span></div>");
     }
