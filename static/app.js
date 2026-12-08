@@ -1959,15 +1959,22 @@
   }
 
   function renderMidday() {
-    if (!MD || !MD.days) return;
-    var dates = MD.dates || [];
-    if (!dates.length) return;
-    var day = dates[dates.length - 1];
-    var pts = MD.days[day] || [];
-    if (!pts.length) return;
     var box = $("midday-box");
     if (!box) return;
     box.hidden = false;
+    var dates = (MD && MD.dates) || [];
+    var day = dates.length ? dates[dates.length - 1] : null;
+    var pts = day ? (MD.days[day] || []) : [];
+    if (!pts.length) {
+      $("midday-asof").textContent = "还没有快照";
+      $("md-kpi").innerHTML = "";
+      $("md-rows").innerHTML = "";
+      $("md-line").textContent = "";
+      $("md-verdict").innerHTML = '<span class="tag">待抓取</span>' +
+        "这台电脑在交易时段的 10:02 / 11:02 / 11:32 / 13:32 / 14:32 会自动抓一次快照，" +
+        "抓到的第一个点出现在这里；现在这个时间点还没有数据。";
+      return;
+    }
 
     var yest = MD.meta && MD.meta.yesterdayAmt;
     var last = pts[pts.length - 1];
@@ -2068,7 +2075,7 @@
   function initMidday() {
     loadScript("data/midday.js?t=" + Math.floor(Date.now() / 60000), function () {
       MD = window.MIDDAY || null;
-      if (MD) renderMidday();
+      renderMidday();
     });
   }
 
