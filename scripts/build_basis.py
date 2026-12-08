@@ -45,12 +45,18 @@ def spot_close(n=260):
     return out
 
 
-def contract_daily(sym):
+def contract_daily(sym, ref=None):
     os.makedirs(CACHE, exist_ok=True)
     c = os.path.join(CACHE, sym + ".json.gz")
     if os.path.exists(c):
-        with gzip.open(c, "rb") as f:
-            return json.loads(f.read().decode("utf-8"))
+        try:
+            with gzip.open(c, "rb") as f:
+                hit = json.loads(f.read().decode("utf-8"))
+        except Exception:
+            hit = {}
+        # 缓存里已经有参照交易日之后的行情就不必再抓；否则视为过期重抓
+        if hit and (not ref or max(hit.keys()) >= ref):
+            return hit
     url = ("https://stock2.finance.sina.com.cn/futures/api/jsonp.php/var%%20_%s=/"
            "InnerFuturesNewService.getDailyKLine?symbol=%s" % (sym, sym))
     try:
@@ -98,7 +104,8 @@ def main():
     y0, m0 = map(int, dates[0].split("-")[:2])
     y1, m1 = map(int, dates[-1].split("-")[:2])
     syms = ["IF%02d%02d" % (y % 100, m) for y, m in months_between((y0, m0), (y1 + 1, m1))]
-    data = {s: contract_daily(s) for s in syms}
+    ref = dates[-1]
+    data = {s: contract_daily(s, ref) for s in syms}
     good = sorted([s for s in syms if data.get(s)])
     print("contracts:", len(good), good)
 

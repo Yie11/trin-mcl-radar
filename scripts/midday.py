@@ -26,6 +26,7 @@ DATA = os.path.join(ROOT, "data")
 SNAP_DIR = os.path.join(DATA, "midday")
 OUT = os.path.join(DATA, "midday.js")
 TURNOVER = os.path.join(DATA, "turnover.js")
+HISTORY = os.path.join(DATA, "history.js")
 
 IDX = ("https://push2.eastmoney.com/api/qt/ulist.np/get?fltt=2&invt=2"
        "&secids=1.000001,0.399001,0.399006,1.000688,1.000852,1.000300,0.899050"
@@ -36,7 +37,7 @@ TX_IDX_NAMES = ["上证", "深成", "创业板", "科创50", "中证1000", "沪�
 
 CURVE = [(9 * 60 + 30, 0.0), (10 * 60, 0.22), (10 * 60 + 30, 0.33),
          (11 * 60, 0.40), (11 * 60 + 30, 0.45), (13 * 60 + 30, 0.62),
-         (14 * 60, 0.72), (14 * 60 + 30, 0.82), (15 * 60, 0.95)]
+         (14 * 60, 0.72), (14 * 60 + 30, 0.82), (15 * 60, 1.0)]
 
 
 def expected_share(minute):
@@ -60,10 +61,30 @@ def jload(path):
         return None
 
 
-def yesterday_amt():
+def yesterday_amt(day=None):
+    """上一个交易日的全天成交额。turnover.js 收盘后可能已经含今天，
+    所以按日期严格取「今天之前」的最后一条，否则量能比会永远等于 1.00。"""
     t = jload(TURNOVER)
     try:
-        return float(t["amt"]["total"][-1])
+        dates = t["dates"]
+        amts = t["amt"]["total"]
+    except Exception:  # noqa: BLE001
+        return None
+    if day is None:
+        h = jload(HISTORY)
+        try:
+            day = h["days"][-1]["date"]
+        except Exception:  # noqa: BLE001
+            day = None
+    pick = None
+    for i, d in enumerate(dates):
+        if day and d >= day:
+            break
+        pick = i
+    if pick is None:
+        pick = len(dates) - 1
+    try:
+        return float(amts[pick])
     except Exception:  # noqa: BLE001
         return None
 
@@ -231,9 +252,13 @@ def snapshot():
     idx = indices()
     rows, src = sectors()
     now = time.localtime()
+    hhmm = time.strftime("%H:%M", now)
+    # 收盘后（或非交易时段）抓到的，其实是收盘定格数据，标成 15:00 才不会把斜率算错
+    if hhmm > "15:00" or hhmm < "09:30":
+        hhmm = "15:00"
     up, down = b["up"], b["down"]
     return {
-        "t": time.strftime("%H:%M", now),
+        "t": hhmm,
         "up": up, "down": down, "flat": b["flat"],
         "amt": round(b["amt"] / 1e8, 1), "vol": round(b["vol"] / 1e8, 2),
         "trin": round((up / down) / (b["upAmt"] / b["downAmt"]), 3) if down and b["downAmt"] else None,
