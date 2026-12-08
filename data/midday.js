@@ -1,0 +1,1 @@
+window.MIDDAY={"meta":{"generatedAt":"2026-12-08 21:42","asOf":null,"yesterdayAmt":15577.4,"note":"盘中快照，量能比 = 当前累计成交额 ÷ 昨日全天成交额；预期占比按 A 股日内成交分布经验值插值。"},"dates":[],"days":{}};
