@@ -244,7 +244,7 @@ SLOT_TIMES = ["10:02", "11:02", "11:32", "13:32", "14:32", "15:00"]
 
 
 def minute_curve(code):
-    """腾讯分时：返回 {HHMM: (价格, 累计成交额元, 昨收)}。"""
+    """腾讯分时：返回 (交易日, {HHMM: (价格, 累计成交额元, 昨收)})。"""
     try:
         raw = urllib.request.urlopen(MIN_URL % code, timeout=20).read()
         d = json.loads(raw.decode("utf-8", "ignore"))
@@ -252,8 +252,10 @@ def minute_curve(code):
         rows = node["data"]["data"] or []
         qt = node["qt"][code]
         prev = float(qt[4]) if len(qt) > 4 and qt[4] else None
+        raw_date = str(node["data"].get("date") or "")
+        day = raw_date[:4] + "-" + raw_date[4:6] + "-" + raw_date[6:8] if len(raw_date) == 8 else ""
     except Exception:  # noqa: BLE001
-        return {}
+        return "", {}
     out = {}
     for row in rows:
         try:
@@ -261,22 +263,28 @@ def minute_curve(code):
             out[parts[0]] = (float(parts[1]), float(parts[3]), prev)
         except Exception:  # noqa: BLE001
             continue
-    return out
+    return day, out
 
 
-def backfill_minutes(day):
+def backfill_minutes(day=None):
     """把当天 5 个时点的累计成交额（两市合计）补成快照点。
     这些点只有成交额与指数涨跌，没有涨跌家数（分时接口不提供历史家数）。"""
-    sh = minute_curve("sh000001")
-    sz = minute_curve("sz399001")
+    d_sh, sh = minute_curve("sh000001")
+    d_sz, sz = minute_curve("sz399001")
     if not sh or not sz:
-        return []
+        return day, []
+    day = d_sh or d_sz or day
+    if day == "":
+        return None, []
     keys = sorted(sh.keys())
+    cover = keys[-1] if keys else ""
     made = []
     for hhmm in SLOT_TIMES:
         k = hhmm.replace(":", "")
+        if k > cover:
+            # 这个时点还没走到，不能造点
+            continue
         if k not in sh or k not in sz:
-            # 取该时刻之前最近的一条
             prior = [x for x in keys if x <= k]
             if not prior:
                 continue
@@ -292,16 +300,20 @@ def backfill_minutes(day):
         made.append({"t": hhmm, "amt": round(amt, 1), "up": None, "down": None, "flat": None,
                      "trin": None, "trinv": None, "limUp": None, "limDown": None,
                      "flow": None, "idx": idx, "src": "腾讯分时", "vol": None})
-    return made
+    return day, made, cover
 
 
-def merge_points(day, extra):
+def merge_points(day, extra, cover=None):
     path = os.path.join(SNAP_DIR, day + ".json")
     try:
         data = json.load(open(path, encoding="utf-8"))
     except Exception:  # noqa: BLE001
         data = {"date": day, "points": []}
-    by = {p["t"]: p for p in data.get("points") or []}
+    by = {}
+    for p in data.get("points") or []:
+        if cover and p.get("src") == "腾讯分时" and p["t"].replace(":", "") > cover:
+            continue
+        by[p["t"]] = p
     for p in extra:
         old = by.get(p["t"])
         if old and old.get("up") is not None:
@@ -405,28 +417,42 @@ def main():
     except Exception:  # noqa: BLE001
         pass
     if "--from-minute" in sys.argv:
-        h = jload(HISTORY)
-        try:
-            day = h["days"][-1]["date"]
-        except Exception:  # noqa: BLE001
-            day = time.strftime("%Y-%m-%d")
-        made = backfill_minutes(day)
-        n = merge_points(day, made)
+        day, made, cover = backfill_minutes()
+        if not day:
+            print("分时接口没取到数据")
+            return
+        n = merge_points(day, made, cover)
         print("分时回填 %s：补 %d 个时点，共 %d 点" % (day, len(made), n))
         build_js()
         return
     if "--rebuild" not in sys.argv:
         t = time.localtime()
         hhmm = t.tm_hour * 100 + t.tm_min
-        if (hhmm < 930 or (1131 < hhmm < 1300) or hhmm > 1500) and "--force" not in sys.argv:
+        lunch = 1131 < hhmm < 1300
+        closed = hhmm < 930 or hhmm > 1500
+        if (closed and not lunch) and "--force" not in sys.argv and hhmm < 1505:
             print("现在不是交易时段（%s），只重建页面数据" % time.strftime("%H:%M"))
             build_js()
             return
         snap = snapshot()
+        if lunch:
+            # 午休时行情定格在 11:30，补跑也按 11:30 记，不能记成 12:2x
+            snap["t"] = "11:30"
         save(snap)
         print("上证 %s  涨%d 跌%d  成交 %.0f 亿  量TRIN %s  主力净流入 %s 亿  [%s]" % (
             (snap["idx"].get("上证") or {}).get("pct"), snap["up"], snap["down"],
             snap["amt"], snap["trinv"], snap["flow"], snap["src"]))
+        # 无论抓到哪个点，都用分时把当天缺的时点补齐（电脑没开的时候尤其有用）
+        try:
+            h = jload(HISTORY)
+            day = h["days"][-1]["date"]
+            day2, made, cover = backfill_minutes(day)
+            day = day2 or day
+            if made:
+                merge_points(day, made, cover)
+                print("  分时回填 %d 个时点" % len(made))
+        except Exception as e:  # noqa: BLE001
+            print("  分时回填失败：%s" % e)
     build_js()
 
 

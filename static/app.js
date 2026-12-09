@@ -1949,7 +1949,16 @@
   var MD = null;
 
   function mdMins(t) {
+    // 折算成「开盘后的交易分钟」，午休（11:30~13:00）不计入，否则斜率会被稀释
     var a = t.split(":");
+    var m = parseInt(a[0], 10) * 60 + parseInt(a[1], 10);
+    if (m <= 11 * 60 + 30) return m - 570;
+    if (m < 13 * 60) return 120;
+    return 120 + (m - 780);
+  }
+
+  function mdClock(t) {
+    var a = String(t).split(":");
     return parseInt(a[0], 10) * 60 + parseInt(a[1], 10);
   }
 
@@ -1979,7 +1988,7 @@
     var yest = MD.meta && MD.meta.yesterdayAmt;
     var last = pts[pts.length - 1];
     var ratio = yest ? last.amt / yest : null;
-    var exp = expectedShare(mdMins(last.t));
+    var exp = expectedShare(mdClock(last.t));
     var volState = ratio == null ? "未知" : (ratio > exp * 1.1 ? "放量" : (ratio < exp * 0.9 ? "缩量" : "正常"));
     var redRate = (last.up + last.down) ? last.up / (last.up + last.down) : null;
     var idxBig = last.idx && last.idx["沪深300"] ? last.idx["沪深300"].pct : null;
