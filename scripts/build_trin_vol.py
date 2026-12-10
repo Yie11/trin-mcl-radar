@@ -182,17 +182,19 @@ def main():
         rows = load_cache(cs) if USE_CACHE else None
         if rows and today and rows[-1][0] >= today:
             return rows
-        if not rows:
+        # 缓存过期（或没有缓存）就重抓；抓失败才退回旧缓存
+        try:
+            fresh = fetch(cs, DAYS)
+        except Exception:  # noqa: BLE001
+            return rows
+        if not fresh:
+            return rows
+        if USE_CACHE:
             try:
-                rows = fetch(cs, DAYS)
+                save_cache(cs, fresh)
             except Exception:  # noqa: BLE001
-                return None
-            if rows and USE_CACHE:
-                try:
-                    save_cache(cs, rows)
-                except Exception:  # noqa: BLE001
-                    pass
-        return rows
+                pass
+        return fresh
 
     with ThreadPoolExecutor(max_workers=WORKERS) as ex:
         futs = [ex.submit(work, s) for s in stocks]
