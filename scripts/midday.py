@@ -303,6 +303,36 @@ def backfill_minutes(day=None):
     return day, made, cover
 
 
+def now_point():
+    """用分时数据造一个「当前这一分钟」的快照点（没有涨跌家数）。"""
+    d_sh, sh = minute_curve("sh000001")
+    d_sz, sz = minute_curve("sz399001")
+    if not sh or not sz:
+        return None, ""
+    day = d_sh or d_sz
+    keys = sorted(sh.keys())
+    if not keys:
+        return None, day
+    k = keys[-1]
+    if k > "1500":
+        k = "1500"
+    if k < "0930":
+        return None, day
+    a_sh = sh[k][1]
+    a_sz = sz.get(k, (0, 0, None))[1]
+    p_sh, _, prev_sh = sh[k]
+    p_sz, _, prev_sz = sz.get(k, (0, 0, None))
+    idx = {}
+    if prev_sh:
+        idx["上证"] = {"pct": round(p_sh / prev_sh * 100 - 100, 2), "amt": round(a_sh / 1e8, 1)}
+    if prev_sz:
+        idx["深成"] = {"pct": round(p_sz / prev_sz * 100 - 100, 2), "amt": round(a_sz / 1e8, 1)}
+    t = k[:2] + ":" + k[2:]
+    return {"t": t, "amt": round((a_sh + a_sz) / 1e8, 1), "up": None, "down": None, "flat": None,
+            "trin": None, "trinv": None, "limUp": None, "limDown": None,
+            "flow": None, "idx": idx, "src": "腾讯分时", "vol": None}, day
+
+
 def merge_points(day, extra, cover=None):
     path = os.path.join(SNAP_DIR, day + ".json")
     try:
@@ -416,6 +446,18 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
     except Exception:  # noqa: BLE001
         pass
+    if "--light" in sys.argv:
+        pt, day = now_point()
+        if not day:
+            print("分时接口没取到数据")
+            return
+        made, _ = backfill_minutes(day)[1:]
+        cover = made[-1]["t"].replace(":", "") if made else ""
+        extra = made + ([pt] if pt else [])
+        n = merge_points(day, extra, cover)
+        print("轻量刷新 %s：%d 点（当前 %s）" % (day, n, pt["t"] if pt else "-"))
+        build_js()
+        return
     if "--from-minute" in sys.argv:
         day, made, cover = backfill_minutes()
         if not day:
