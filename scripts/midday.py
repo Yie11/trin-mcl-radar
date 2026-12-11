@@ -441,6 +441,37 @@ def build_js():
     print("saved %s  %d 天" % (OUT, len(dates)))
 
 
+def publish():
+    """把 data/ 的改动提交并推送；没有改动就跳过。失败只打印，不中断。"""
+    if "--no-git" in sys.argv:
+        return False
+    import subprocess
+
+    def sh(*args):
+        return subprocess.run(["git"] + list(args), cwd=ROOT,
+                              stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+
+    st = sh("status", "--porcelain", "data")
+    if not st.stdout.strip():
+        return False
+    sh("add", "data")
+    msg = "data: 盘中快照 %s（本机定时任务）" % time.strftime("%Y-%m-%d %H:%M")
+    c = sh("commit", "-m", msg)
+    if c.returncode != 0:
+        print("    提交失败：" + c.stdout.decode("utf-8", "replace").strip()[:160])
+        return False
+    sh("pull", "--rebase", "--autostash", "origin", "main")
+    for i in range(3):
+        pr = sh("push", "origin", "main")
+        if pr.returncode == 0:
+            print("    已推送")
+            return True
+        print("    push 失败，8 秒后重试 %d/3" % (i + 1))
+        time.sleep(8)
+    print("    推送失败：" + pr.stdout.decode("utf-8", "replace").strip()[:160])
+    return False
+
+
 def main():
     try:
         sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -457,6 +488,7 @@ def main():
         n = merge_points(day, extra, cover)
         print("轻量刷新 %s：%d 点（当前 %s）" % (day, n, pt["t"] if pt else "-"))
         build_js()
+        publish()
         return
     if "--from-minute" in sys.argv:
         day, made, cover = backfill_minutes()
@@ -496,6 +528,8 @@ def main():
         except Exception as e:  # noqa: BLE001
             print("  分时回填失败：%s" % e)
     build_js()
+    if "--rebuild" not in sys.argv:
+        publish()
 
 
 if __name__ == "__main__":
