@@ -157,6 +157,7 @@ def main():
         print("东财封锁期：优先用腾讯/新浪/同花顺等数据源（%s 前生效）" %
               (pref.config().get("until") if pref else ""), flush=True)
     results = []
+    published_width = False
     for name, argv, timeout in steps:
         if args.skip_seats and argv[0].endswith("build_seats.py"):
             continue
@@ -176,6 +177,13 @@ def main():
                 ok, sec, tail = True, sec + sec2, "腾讯兜底：" + tail2
         print("    %s  %.1fs  %s" % ("OK" if ok else "FAIL", sec, tail), flush=True)
         results.append((name, ok, tail))
+        # 宽度一算完就先发一版：后面几步（量 TRIN 要几分钟）不再拖着主页面
+        if ok and not args.no_git and not published_width and name.startswith("宽度"):
+            published_width = True
+            try:
+                git_publish()
+            except Exception as exc:  # noqa: BLE001
+                print("    先发一版失败（不影响后续）：%s" % exc, flush=True)
 
     bad = [r for r in results if not r[1]]
     print("\n完成：%d 步成功，%d 步失败" % (len(results) - len(bad), len(bad)))
