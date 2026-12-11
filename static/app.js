@@ -1,4 +1,4 @@
-/* A股宽度雷达 · 前端渲染 */
+﻿/* A股宽度雷达 · 前端渲染 */
 (function () {
   "use strict";
 
@@ -2464,6 +2464,301 @@
     });
   }
 
+
+  // ================= 板块（同花顺口径） =================
+  var THS = { d: null, idx: null, kind: "ind", sort: "net", code: null };
+
+  function fmtMD(v) {
+    v = String(v || "");
+    return v.length === 8 ? v.slice(4, 6) + "-" + v.slice(6, 8) : v;
+  }
+
+  function thsDay() { return (THS.d && THS.d.meta && THS.d.meta.asOf) || ""; }
+  function thsNet(it, d) { var v = (it.net || {})[d]; return typeof v === "number" ? v : null; }
+  function thsAmt(it, d) { var v = (it.amt || {})[d]; return typeof v === "number" ? v : null; }
+  function thsPct(it, d) {
+    var n = thsNet(it, d), a = thsAmt(it, d);
+    return (n !== null && a) ? n / a * 100 : null;
+  }
+  function thsSumN(it, d, n) {
+    var ds = (THS.d && THS.d.dates) || [], i = ds.indexOf(d), sum = 0, c = 0;
+    for (var k = Math.max(0, i - n + 1); k <= i && k >= 0; k++) {
+      var v = thsNet(it, ds[k]);
+      if (v !== null) { sum += v; c++; }
+    }
+    return c ? sum : null;
+  }
+  function thsFind(code) {
+    var l = (THS.d && THS.d.list) || [];
+    for (var i = 0; i < l.length; i++) { if (l[i].c === code || l[i].n === code) return l[i]; }
+    return null;
+  }
+  function thsKindOf(it) { return it.k === "概念" ? "con" : "ind"; }
+
+  function thsRow(it, rank, maxAbs) {
+    var d = thsDay(), v = thsNet(it, d), p = thsPct(it, d), chg = (it.chg || {})[d];
+    var key = THS.sort === "pct" ? (p || 0) : (THS.sort === "d5" ? (thsSumN(it, d, 5) || 0) : (v || 0));
+    var w = Math.min(100, Math.round(Math.abs(key) / (maxAbs || 1) * 100));
+    var chgTxt = (chg === null || chg === undefined) ? "" :
+      '<em class="' + (chg >= 0 ? "up" : "dn") + '">' + (chg >= 0 ? "+" : "") + chg.toFixed(1) + "%</em>";
+    var tag = THS.kind === "all"
+      ? '<i class="heat-kind' + (thsKindOf(it) === "con" ? " con" : "") + '">' + (it.k === "概念" ? "概" : "行") + "</i>"
+      : "";
+    var main = THS.sort === "pct" ? (p === null ? "--" : (p >= 0 ? "+" : "") + p.toFixed(2)) :
+      (THS.sort === "d5" ? (function () { var s5 = thsSumN(it, d, 5); return s5 === null ? "--" : (s5 >= 0 ? "+" : "") + s5.toFixed(0); })() :
+        (v === null ? "--" : (v >= 0 ? "+" : "") + v.toFixed(1)));
+    var side = THS.sort === "pct" ? (v === null ? "--" : (v >= 0 ? "+" : "") + v.toFixed(0)) :
+      (p === null ? "--" : (p >= 0 ? "+" : "") + p.toFixed(2));
+    return '<div class="heat-row' + (it.c === THS.code ? " on" : "") + '" data-code="' + (it.c || it.n) + '">' +
+      '<span class="heat-rank">' + rank + "</span>" +
+      '<span class="heat-name">' + esc(it.n) + tag + chgTxt + "</span>" +
+      '<span class="heat-flow ' + (key >= 0 ? "up" : "dn") + '">' + main + "</span>" +
+      '<span class="heat-r ' + (key >= 0 ? "up" : "dn") + '">' + side + "</span>" +
+      '<i class="heat-bar' + (key < 0 ? " dn" : "") + '" style="width:' + w + '%"></i>' +
+      "</div>";
+  }
+
+  function thsItems() {
+    var l = (THS.d && THS.d.list) || [], d = thsDay();
+    return l.filter(function (it) {
+      if (THS.kind !== "all" && thsKindOf(it) !== THS.kind) return false;
+      return thsNet(it, d) !== null;
+    }).slice().sort(function (a, b) {
+      var ka, kb;
+      if (THS.sort === "pct") { ka = thsPct(a, d) || -1e9; kb = thsPct(b, d) || -1e9; }
+      else if (THS.sort === "d5") { ka = thsSumN(a, d, 5) || -1e9; kb = thsSumN(b, d, 5) || -1e9; }
+      else { ka = thsNet(a, d) || -1e9; kb = thsNet(b, d) || -1e9; }
+      return kb - ka;
+    });
+  }
+
+  function thsRenderList() {
+    var box = $("ths-list");
+    if (!box || !THS.d) return;
+    var items = thsItems(), d = thsDay();
+    var maxAbs = 1;
+    items.forEach(function (it) {
+      var k = THS.sort === "pct" ? Math.abs(thsPct(it, d) || 0)
+        : (THS.sort === "d5" ? Math.abs(thsSumN(it, d, 5) || 0) : Math.abs(thsNet(it, d) || 0));
+      if (k > maxAbs) maxAbs = k;
+    });
+    box.innerHTML = items.map(function (it, i) { return thsRow(it, i + 1, maxAbs); }).join("");
+    var asof = $("ths-asof");
+    if (asof) {
+      asof.textContent = d + " · " + (THS.d.meta.count || items.length) + " 个板块 · 已累积 " +
+        ((THS.d.dates || []).length) + " 天";
+    }
+  }
+
+  function thsDrawCmp(it) {
+    var host = $("chart-ths-cmp");
+    if (!host || !THS.idx) return;
+    var idx = THS.idx, dates = idx.dates, sh = idx.sh;
+    var row = (idx.list || []).filter(function (x) { return x.c === it.c; })[0];
+    var c = charts["chart-ths-cmp"] || (charts["chart-ths-cmp"] = echarts.init(host));
+    var b = row ? row.close.slice() : null;
+    var off = Math.max(0, dates.length - 90);
+    var xs = dates.slice(off), shv = sh.slice(off);
+    var series = [{
+      name: "上证", type: "line", data: shv.map(function (v) { return +(v / shv[0] * 100).toFixed(2); }),
+      lineStyle: { width: 1, type: "dashed", color: "#8d99a6" }, itemStyle: { color: "#8d99a6" },
+      symbol: "none", itemStyle: { color: "#8d99a6" }
+    }];
+    if (b) {
+      var bb = b.slice(off);
+      series.unshift({
+        name: it.n, type: "line", data: bb.map(function (v) { return +(v / bb[0] * 100).toFixed(2); }),
+        lineStyle: { width: 1.6, color: "#4f8bf0" }, itemStyle: { color: "#4f8bf0" }, symbol: "none",
+        areaStyle: { color: "rgba(79,139,240,.10)" }
+      });
+    }
+    c.setOption({
+      animationDuration: 300,
+      grid: { left: 44, right: 46, top: 28, bottom: 24 },
+      legend: { top: 0, right: 6, textStyle: { color: "#9aa7b4", fontSize: 10 }, itemWidth: 14, itemHeight: 8 },
+      tooltip: { trigger: "axis", backgroundColor: "rgba(18,24,32,.96)", borderColor: "#2a3542",
+        textStyle: { color: "#e8eef6", fontSize: 11 } },
+      xAxis: { type: "category", data: xs, axisLabel: { color: "#7f8b98", fontSize: 9, formatter: fmtMD }, axisLine: { lineStyle: { color: "#2a3542" } } },
+      yAxis: { type: "value", scale: true, axisLabel: { color: "#7f8b98", fontSize: 9 }, splitLine: { lineStyle: { color: "rgba(255,255,255,.05)" } } },
+      series: series
+    }, true);
+  }
+
+  function thsDrawCumx(it) {
+    var host = $("chart-ths-cumx");
+    if (!host || !THS.idx) return;
+    var idx = THS.idx, dates = idx.dates, sh = idx.sh;
+    var row = (idx.list || []).filter(function (x) { return x.c === it.c; })[0];
+    var c = charts["chart-ths-cumx"] || (charts["chart-ths-cumx"] = echarts.init(host));
+    var off = Math.max(0, dates.length - 90);
+    var xs = dates.slice(off);
+    var cum = [], ma = [];
+    if (row) {
+      for (var i = off; i < dates.length; i++) {
+        cum.push(+((row.close[i] / row.close[off]) / (sh[i] / sh[off]) * 100 - 100).toFixed(2));
+      }
+      for (var j = 0; j < cum.length; j++) {
+        var seg = cum.slice(Math.max(0, j - 4), j + 1);
+        ma.push(+(seg.reduce(function (a, b) { return a + b; }, 0) / seg.length).toFixed(2));
+      }
+    }
+    c.setOption({
+      animationDuration: 300,
+      grid: { left: 44, right: 44, top: 16, bottom: 24 },
+      tooltip: { trigger: "axis", backgroundColor: "rgba(18,24,32,.96)", borderColor: "#2a3542",
+        textStyle: { color: "#e8eef6", fontSize: 11 } },
+      xAxis: { type: "category", data: xs, axisLabel: { color: "#7f8b98", fontSize: 9, formatter: fmtMD }, axisLine: { lineStyle: { color: "#2a3542" } } },
+      yAxis: [{ type: "value", axisLabel: { color: "#7f8b98", fontSize: 9, formatter: "{value}%" }, splitLine: { lineStyle: { color: "rgba(255,255,255,.05)" } } },
+              { type: "value", show: false }],
+      series: row ? [
+        { name: "累计超额", type: "line", data: cum, symbol: "none", lineStyle: { width: 1.4, color: "#f2c14e" },
+          itemStyle: { color: "#f2c14e" }, areaStyle: { color: "rgba(242,193,78,.10)" },
+          markLine: { silent: true, symbol: "none", lineStyle: { color: "rgba(255,255,255,.25)", type: "dashed" }, data: [{ yAxis: 0 }], label: { show: false } } },
+        { name: "5 日均", type: "line", yAxisIndex: 1, data: ma, symbol: "none", lineStyle: { width: 1, color: "#4f8bf0" }, itemStyle: { color: "#4f8bf0" } }
+      ] : []
+    }, true);
+  }
+
+  function thsDrawNet() {
+    var host = $("chart-ths-net");
+    if (!host || !THS.d) return;
+    var d = thsDay();
+    var rows = (THS.d.list || []).filter(function (it) { return thsNet(it, d) !== null; })
+      .slice().sort(function (a, b) { return thsNet(b, d) - thsNet(a, d); });
+    var tin = rows.slice(0, 10), tout = rows.slice(-10);
+    var cats = tout.concat(tin.slice().reverse());
+    var vals = cats.map(function (it) { return thsNet(it, d); });
+    var c = charts["chart-ths-net"] || (charts["chart-ths-net"] = echarts.init(host));
+    c.setOption({
+      animationDuration: 300,
+      grid: { left: 92, right: 52, top: 12, bottom: 26 },
+      tooltip: { trigger: "axis", axisPointer: { type: "shadow" },
+        backgroundColor: "rgba(18,24,32,.96)", borderColor: "#2a3542",
+        textStyle: { color: "#e8eef6", fontSize: 11 },
+        formatter: function (ps) {
+          var p = ps[0], it = cats[p.dataIndex];
+          var chg = (it.chg || {})[d];
+          return esc(it.n) + "（" + (it.k || "") + "）<br/>净额 " + (p.value >= 0 ? "+" : "") + Number(p.value).toFixed(1) + " 亿" +
+            (chg === null || chg === undefined ? "" : "<br/>涨跌 " + (chg >= 0 ? "+" : "") + chg.toFixed(1) + "%");
+        } },
+      xAxis: { type: "value", axisLabel: { color: "#7f8b98", fontSize: 9 }, splitLine: { lineStyle: { color: "rgba(255,255,255,.05)" } } },
+      yAxis: { type: "category", data: cats.map(function (it) { return it.n; }),
+        axisLabel: { color: "#c8d2dd", fontSize: 10 }, axisLine: { show: false }, axisTick: { show: false } },
+      series: [{
+        type: "bar", barWidth: "62%", data: vals.map(function (v) {
+          return { value: v, itemStyle: { color: v >= 0 ? "#e5484d" : "#2fbf71", borderRadius: 3 } };
+        }),
+        label: { show: true, position: "right", color: "#9aa7b4", fontSize: 9,
+          formatter: function (p) { return (p.value >= 0 ? "+" : "") + Number(p.value).toFixed(0); } }
+      }]
+    }, true);
+  }
+
+  function thsRenderDetail() {
+    var d = thsDay();
+    var it = thsFind(THS.code) || thsItems()[0];
+    if (!it) return;
+    THS.code = it.c || it.n;
+    var net = thsNet(it, d), pct = thsPct(it, d), mkt = (THS.d.meta && THS.d.meta.mktPct);
+    var r = (pct !== null && mkt !== null && mkt !== undefined) ? pct - mkt : null;
+    var s5 = thsSumN(it, d, 5);
+    var chg = (it.chg || {})[d];
+    var bits = [];
+    bits.push("<b>" + esc(it.n) + "</b>（" + (it.k || "") + (chg === null || chg === undefined ? "" : "，" + (chg >= 0 ? "+" : "") + chg.toFixed(2) + "%") + "）");
+    if (net !== null) bits.push("最新 " + d + "：净额 <b>" + signed(net, 1) + " 亿</b>");
+    if (pct !== null) bits.push("净占比 " + signed(pct, 2) + "%");
+    if (r !== null) bits.push("大盘净占比 " + signed(mkt, 2) + "%，<b>相对 R " + signed(r, 2) + "pp</b>");
+    if (s5 !== null) bits.push("近 5 日累计 " + signed(s5, 0) + " 亿");
+    bits.push(direction(r, net));
+    $("ths-brief").innerHTML = bits.join("，") + "。";
+    thsDrawCmp(it);
+    thsDrawCumx(it);
+    thsDrawNet();
+  }
+
+  function direction(r, net) {
+    if (r === null) return "数据不足";
+    if (r > 1) return "资金强于大盘，留意持续性";
+    if (r < -1) return "资金弱于大盘，反弹优先看别的";
+    return "资金与大盘基本同步" + (net !== null && net > 0 ? "（都在进）" : "（都在出）");
+  }
+
+  function thsBind() {
+    var kind = $("ths-kind");
+    if (kind) {
+      kind.addEventListener("click", function (e) {
+        var b = e.target.closest("button");
+        if (!b) return;
+        THS.kind = b.getAttribute("data-k");
+        [].forEach.call(kind.querySelectorAll("button"), function (x) { x.classList.toggle("on", x === b); });
+        thsRenderList();
+      });
+    }
+    var sort = $("ths-sort");
+    if (sort) {
+      sort.addEventListener("click", function (e) {
+        var b = e.target.closest("button");
+        if (!b) return;
+        THS.sort = b.getAttribute("data-k");
+        [].forEach.call(sort.querySelectorAll("button"), function (x) { x.classList.toggle("on", x === b); });
+        thsRenderList();
+      });
+    }
+    var list = $("ths-list");
+    if (list) {
+      list.addEventListener("click", function (e) {
+        var row = e.target.closest(".heat-row");
+        if (!row) return;
+        THS.code = row.getAttribute("data-code");
+        thsRenderList();
+        thsRenderDetail();
+      });
+    }
+    var box = $("ths-search");
+    if (box) {
+      var timer = null, hits = $("ths-hits");
+      box.addEventListener("input", function () {
+        clearTimeout(timer);
+        var q = box.value.trim();
+        if (!q) { hits.hidden = true; hits.innerHTML = ""; return; }
+        timer = setTimeout(function () {
+          var d = thsDay(), found = (THS.d.list || []).filter(function (it) {
+            return it.n.indexOf(q) >= 0;
+          }).slice(0, 8);
+          if (!found.length) { hits.hidden = false; hits.innerHTML = '<span class="hint">没找到「' + esc(q) + '」</span>'; return; }
+          hits.hidden = false;
+          hits.innerHTML = found.map(function (it) {
+            var v = thsNet(it, d);
+            return '<button class="sec-hit" data-code="' + (it.c || it.n) + '">' + esc(it.n) +
+              '<em class="' + (v >= 0 ? "up" : "dn") + '">' + (v === null ? "--" : signed(v, 0) + " 亿") + "</em></button>";
+          }).join("");
+        }, 120);
+      });
+      hits.addEventListener("click", function (e) {
+        var b = e.target.closest(".sec-hit");
+        if (!b) return;
+        THS.code = b.getAttribute("data-code");
+        hits.hidden = true;
+        thsRenderList();
+        thsRenderDetail();
+      });
+    }
+  }
+
+  function initThs() {
+    var v = "?t=" + Math.floor(Date.now() / 60000);
+    loadScript("data/ths_sectors.js" + v, function () {
+      THS.d = window.THS_SECTORS || null;
+      if (!THS.d) { var b = $("sector-box"); if (b) b.hidden = true; return; }
+      thsBind();
+      thsRenderList();
+      loadScript("data/ths_idx.js" + v, function () {
+        THS.idx = window.THS_IDX || null;
+        thsRenderDetail();
+      });
+    });
+  }
+
   function boot() {
     if (!DATA || !DATA.days || !DATA.days.length) {
       $("subline").textContent = "暂无数据，请先运行 python scripts/build_history.py";
@@ -2473,9 +2768,8 @@
     renderTable(DATA.days);
     drawAll();
     bind();
-    bindSectors();
     setTimeout(drawAll, 60);
-    setTimeout(initSectors, 500);
+    setTimeout(initThs, 500);
     setTimeout(initPCR, 700);
     setTimeout(initSeats, 800);
     setTimeout(initBasis, 900);

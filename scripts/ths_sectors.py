@@ -31,6 +31,7 @@ SKIP = set("融资融券 转融券 深股通 沪股通 含H股 含B股 MSCI概�
            "预盈预增 预亏预减 高送转 股权转让 参股银行 参股保险 参股券商 参股期货 参股新三板 "
            "创业板综 昨日涨停 昨日连板 昨日触板 次新股 富时罗素 养老金 社保重仓 QFII重仓 "
            "破净股 低价股 举牌 增持回购 股权激励 融资融券标的".split())
+CMAP = {}
 JAR = http.cookiejar.CookieJar()
 OPENER = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(JAR))
 
@@ -86,6 +87,21 @@ def fetch_kind(kind):
     return rows
 
 
+BOARD_MAP = os.path.join(ROOT, "data", "ths_boards.json")
+
+
+def code_map():
+    try:
+        d = json.load(open(BOARD_MAP, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+    m = {}
+    for k in ("ind", "con"):
+        for it in d.get(k) or []:
+            m[(it.get("n") or "").strip()] = it.get("c")
+    return m
+
+
 def load_old():
     if not os.path.exists(OUT):
         return None
@@ -102,6 +118,7 @@ def main():
     except Exception:  # noqa: BLE001
         pass
 
+    CMAP.update(code_map())
     today = time.strftime("%Y-%m-%d")
     rows = []
     for kind in ("行业", "概念"):
@@ -114,11 +131,22 @@ def main():
                 continue
             if re.search(r"(预增|预减|年报|中报|季报|业绩预告|扭亏|首亏|续亏)", name):
                 continue
+            amt = None
+            if len(r) > 5:
+                fin, fout = num(r[4]), num(r[5])
+                if fin is not None and fout is not None:
+                    amt = round(fin + fout, 2)
             rows.append({"n": name.strip(), "k": kind, "net": round(net, 2),
-                         "chg": None if chg is None else round(chg, 2)})
+                         "chg": None if chg is None else round(chg, 2),
+                         "amt": amt, "c": CMAP.get(name.strip())})
     if not rows:
         print("没有拿到数据，保留旧文件")
         return 1
+
+    # 全市场净占比：行业板块互不重叠，可以加总
+    mnet = sum(r["net"] for r in rows if r["k"] == "行业")
+    mamt = sum((r["amt"] or 0) for r in rows if r["k"] == "行业")
+    mkt_pct = round(mnet / mamt * 100, 4) if mamt else None
 
     hist = {}
     old = load_old()
@@ -126,12 +154,15 @@ def main():
         for it in old["list"]:
             if it.get("n"):
                 hist[it["n"]] = {"k": it.get("k"), "net": dict(it.get("net") or {}),
-                                 "chg": dict(it.get("chg") or {})}
+                                 "chg": dict(it.get("chg") or {}),
+                                 "amt": dict(it.get("amt") or {})}
     for r in rows:
-        rec = hist.setdefault(r["n"], {"k": r["k"], "net": {}, "chg": {}})
+        rec = hist.setdefault(r["n"], {"k": r["k"], "net": {}, "chg": {}, "amt": {}})
         rec["k"] = r["k"]
         rec["net"][today] = r["net"]
         rec["chg"][today] = r["chg"]
+        if r.get("amt"):
+            rec["amt"][today] = r["amt"]
 
     dates = sorted({d for rec in hist.values() for d in rec["net"]})[-KEEP:]
     keep = set(dates)
@@ -145,9 +176,13 @@ def main():
         rec = hist.get(name) or {"k": r["k"], "net": {}, "chg": {}}
         net = {d: v for d, v in (rec.get("net") or {}).items() if d in keep}
         chg = {d: v for d, v in (rec.get("chg") or {}).items() if d in keep}
+        amt = {d: v for d, v in (rec.get("amt") or {}).items() if d in keep}
         net[today] = r["net"]
         chg[today] = r["chg"]
-        out_list.append({"n": name, "k": r["k"], "net": net, "chg": chg})
+        if r.get("amt"):
+            amt[today] = r["amt"]
+        out_list.append({"n": name, "k": r["k"], "c": r.get("c"), "net": net,
+                         "chg": chg, "amt": amt})
     out_list.sort(key=lambda x: -(x["net"].get(today) or -1e9))
 
     payload = {
@@ -158,9 +193,11 @@ def main():
             "source": "同花顺 板块资金流（每日快照累积）",
             "note": "净额 = 板块成分股流入 − 流出（全部成交口径），与东财「主力净流入」不可直接比较。",
             "count": len(out_list),
+            "mktPct": mkt_pct,
             "days": len(dates),
         },
         "dates": dates,
+        "mktPct": mkt_pct,
         "list": out_list,
     }
     with io.open(OUT, "w", encoding="utf-8") as f:
