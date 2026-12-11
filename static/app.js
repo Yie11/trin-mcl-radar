@@ -1987,10 +1987,15 @@
 
     var yest = MD.meta && MD.meta.yesterdayAmt;
     var last = pts[pts.length - 1];
+    // 家数/资金流只在「完整快照」里有；没有就回退到最近一次带家数的点
+    var lastB = null;
+    for (var bi = pts.length - 1; bi >= 0; bi--) {
+      if (pts[bi].up != null && pts[bi].down != null) { lastB = pts[bi]; break; }
+    }
     var ratio = yest ? last.amt / yest : null;
     var exp = expectedShare(mdClock(last.t));
     var volState = ratio == null ? "未知" : (ratio > exp * 1.1 ? "放量" : (ratio < exp * 0.9 ? "缩量" : "正常"));
-    var redRate = (last.up + last.down) ? last.up / (last.up + last.down) : null;
+    var redRate = (lastB && (lastB.up + lastB.down)) ? lastB.up / (lastB.up + lastB.down) : null;
     var idxBig = last.idx && last.idx["沪深300"] ? last.idx["沪深300"].pct : null;
     var idxSmall = last.idx && last.idx["中证1000"] ? last.idx["中证1000"].pct : null;
 
@@ -1998,8 +2003,9 @@
 
     var kpi = [
       ["量能比", ratio == null ? "--" : ratio.toFixed(2), "(" + (exp * 100).toFixed(0) + "% 常规) " + volState],
-      ["红盘率", redRate == null ? "--" : (redRate * 100).toFixed(1) + "%", last.up + " / " + last.down],
-      ["主力净流入", last.flow == null ? "--" : mdPct(last.flow, 1) + " 亿", "板块合计"],
+      ["红盘率", redRate == null ? "--" : (redRate * 100).toFixed(1) + "%",
+        lastB ? (lastB.up + " / " + lastB.down + " · " + lastB.t) : "待完整快照"],
+      ["主力净流入", !lastB || lastB.flow == null ? "--" : mdPct(lastB.flow, 1) + " 亿", "板块合计"],
       ["量 TRIN", last.trinv == null ? "--" : last.trinv.toFixed(2), "额 " + (last.trin == null ? "--" : last.trin.toFixed(2))]
     ];
     $("md-kpi").innerHTML = kpi.map(function (k) {
@@ -2056,6 +2062,14 @@
 
     // 结论
     var tag, txt;
+    if (redRate == null) {
+      tag = "只有分时";
+      txt = "今天还没有完整快照（家数、板块主力净流入缺），只能看量能和指数斜率：" +
+        "量能比 " + (ratio == null ? "--" : ratio.toFixed(2)) + "，" + volState +
+        "；等下一次完整快照落地后再看多空。";
+      $("md-verdict").innerHTML = '<span class="tag">' + tag + '</span>' + txt;
+      return;
+    }
     if (volState === "放量" && redRate != null && redRate > 0.6) {
       tag = "进攻"; txt = "放量 + 普涨，钱是真进来了。下午重点看斜率能不能维持，回踩不破上午低点可以接。";
     } else if (volState === "放量" && redRate != null && redRate < 0.4) {

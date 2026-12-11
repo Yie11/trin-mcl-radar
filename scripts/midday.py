@@ -333,6 +333,18 @@ def now_point():
             "flow": None, "idx": idx, "src": "腾讯分时", "vol": None}, day
 
 
+def has_breadth(day):
+    path = os.path.join(SNAP_DIR, day + ".json")
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return False
+    for p in data.get("points") or []:
+        if p.get("up") is not None and p.get("down") is not None:
+            return True
+    return False
+
+
 def merge_points(day, extra, cover=None):
     path = os.path.join(SNAP_DIR, day + ".json")
     try:
@@ -373,9 +385,11 @@ def snapshot():
     rows, src = sectors()
     now = time.localtime()
     hhmm = time.strftime("%H:%M", now)
-    # 收盘后（或非交易时段）抓到的，其实是收盘定格数据，标成 15:00 才不会把斜率算错
+    # 收盘后抓到的是收盘定格数据；午休抓到的是 11:30 定格数据，都要改标签，否则斜率会算错
     if hhmm > "15:00" or hhmm < "09:30":
         hhmm = "15:00"
+    elif "11:31" < hhmm < "13:00":
+        hhmm = "11:30"
     up, down = b["up"], b["down"]
     return {
         "t": hhmm,
@@ -482,6 +496,16 @@ def main():
         if not day:
             print("分时接口没取到数据")
             return
+        hhmm = time.localtime().tm_hour * 100 + time.localtime().tm_min
+        if (1030 <= hhmm <= 1500) and not has_breadth(day):
+            print("  今天还没有完整快照，补抓一次（家数/资金流）")
+            try:
+                snap = snapshot()
+                save(snap)
+                print("  上证 %s  涨%d 跌%d  成交 %.0f 亿" % (
+                    (snap["idx"].get("上证") or {}).get("pct"), snap["up"], snap["down"], snap["amt"]))
+            except Exception as e:  # noqa: BLE001
+                print("  补抓失败：%s" % e)
         made, _ = backfill_minutes(day)[1:]
         cover = made[-1]["t"].replace(":", "") if made else ""
         extra = made + ([pt] if pt else [])
