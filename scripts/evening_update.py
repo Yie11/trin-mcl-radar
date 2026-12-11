@@ -158,6 +158,7 @@ def main():
     run("量 TRIN", ["scripts/build_trin_vol.py", "--workers", "4"], 900)
     run("盘中快照回填", ["scripts/midday.py", "--from-minute"], 180)
     run("宽基量能分层", ["scripts/build_split.py"], 180)
+    run("板块同花顺兜底", ["scripts/ths_sectors.py"], 180)
     run("板块新浪兜底", ["scripts/sina_sectors.py"], 120)
     run("ETF 份额", ["scripts/build_share.py"], 300)
 

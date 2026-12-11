@@ -795,8 +795,13 @@
   function renderSinaFallback() {
     var box = $("sina-box");
     if (!box) return;
-    var s = window.SINA_SECTORS;
+    var s = window.THS_SECTORS || window.SINA_SECTORS;
     if (!s || !s.list || !s.list.length) { box.hidden = true; return; }
+    var srcTag = (s.meta && /同花顺/.test(s.meta.source || "")) ? "同花顺" : "新浪";
+    var titleEl = $("sina-title");
+    if (titleEl) titleEl.textContent = "今日板块资金流 · " + srcTag;
+    var subEl = $("sina-sub");
+    if (subEl) subEl.textContent = "红=净流入，绿=净流出（亿，" + srcTag + "口径）";
     var secLast = (SEC && SEC.meta && SEC.meta.asOf) || "";
     var sinaLast = (s.meta && s.meta.asOf) || "";
     // 只在「东财数据落后于新浪快照」时显示，避免平时重复展示
@@ -824,8 +829,9 @@
     $("sina-out").innerHTML = bot.map(row).join("");
     $("sina-asof").textContent = sinaLast + " · " + rows.length + " 个板块 · 已累积 " + (s.dates || []).length + " 天";
     $("sina-note").textContent = "东财接口被限流，上面的历史序列暂时停在 " +
-      (secLast || "旧日期") + "。这里是新浪口径（净额=流入−流出，含全部成交），" +
-      "与东财「主力净流入」不可直接比较，只用于看当天方向。";
+      (secLast || "旧日期") + "。这里是" + srcTag + "口径（净额 = 流入 − 流出，全部成交），" +
+      "与东财「主力净流入」不可直接比较，只用于看当天方向；已剔除融资融券、沪深股通、" +
+      "业绩预告这类非题材板块。";
 
     // 今日板块净额 Top10 / Bottom10：横向柱（与其他卡同一套 ECharts 风格）
     var tcHost = $("chart-sina-top");
@@ -1168,10 +1174,12 @@
           SEC_CODE = (ind2 || SEC.list[0]).c;
         }
         renderSectorUI();
-        // 东财被封、历史停在旧日期时，用新浪当日快照兜底
-        // 这个文件每天都会变，按分钟打戳，避免手机拿到昨天的旧结构
-        loadScript("data/sina_sectors.js?t=" + Math.floor(Date.now() / 60000), function () {
-          try { renderSinaFallback(); } catch (e) { /* 忽略 */ }
+        // 东财被封、历史停在旧日期时，用同花顺（撮不到就退回新浪）当日快照兜底
+        // 这两个文件每天都会变，按分钟打戳，避免手机拿到旧结构
+        loadScript("data/ths_sectors.js?t=" + Math.floor(Date.now() / 60000), function () {
+          loadScript("data/sina_sectors.js?t=" + Math.floor(Date.now() / 60000), function () {
+            try { renderSinaFallback(); } catch (e) { /* 忽略 */ }
+          });
         });
       });
     });
