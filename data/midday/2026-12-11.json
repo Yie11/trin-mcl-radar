@@ -516,6 +516,30 @@
    },
    "src": "腾讯分时",
    "vol": null
+  },
+  {
+   "t": "15:00",
+   "amt": 16976.2,
+   "up": null,
+   "down": null,
+   "flat": null,
+   "trin": null,
+   "trinv": null,
+   "limUp": null,
+   "limDown": null,
+   "flow": null,
+   "idx": {
+    "上证": {
+     "pct": -0.65,
+     "amt": 8518.8
+    },
+    "深成": {
+     "pct": -1.03,
+     "amt": 8457.5
+    }
+   },
+   "src": "腾讯分时",
+   "vol": null
   }
  ]
 }
