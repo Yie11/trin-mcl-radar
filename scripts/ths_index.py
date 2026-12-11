@@ -68,7 +68,7 @@ def main():
         pass
 
     boards = json.load(open(BOARDS, encoding="utf-8"))
-    ind = boards.get("ind") or []
+    ind = boards.get("ind") or []  # 概念板块的指数接口 502，只抓行业
     print("行业板块 %d 个" % len(ind))
 
     series = {}
@@ -111,7 +111,7 @@ def main():
 
     out_list = []
     for code, (name, s) in series.items():
-        out_list.append({"c": code, "n": name, "k": "行业",
+        out_list.append({"c": code, "n": name, "k": "概念" if not code.startswith("88") else "行业",
                          "close": [round(s[d], 2) for d in dates]})
     out_list.sort(key=lambda x: x["c"])
 

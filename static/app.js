@@ -1,4 +1,4 @@
-﻿/* A股宽度雷达 · 前端渲染 */
+/* A股宽度雷达 · 前端渲染 */
 (function () {
   "use strict";
 
@@ -2550,11 +2550,22 @@
     }
   }
 
+  function thsPlaceholder(id, text) {
+    var host = $(id);
+    if (!host) return;
+    var c = charts[id] || (charts[id] = echarts.init(host));
+    c.clear();
+    c.setOption({
+      graphic: { type: "text", left: "center", top: "middle", style: { text: text, fill: "#7f8b98", fontSize: 11 } }
+    });
+  }
+
   function thsDrawCmp(it) {
     var host = $("chart-ths-cmp");
     if (!host || !THS.idx) return;
     var idx = THS.idx, dates = idx.dates, sh = idx.sh;
     var row = (idx.list || []).filter(function (x) { return x.c === it.c; })[0];
+    if (!row) { thsPlaceholder("chart-ths-cmp", "该板块没有指数序列（只有行业板块有）"); return; }
     var c = charts["chart-ths-cmp"] || (charts["chart-ths-cmp"] = echarts.init(host));
     var b = row ? row.close.slice() : null;
     var off = Math.max(0, dates.length - 90);
@@ -2589,6 +2600,7 @@
     if (!host || !THS.idx) return;
     var idx = THS.idx, dates = idx.dates, sh = idx.sh;
     var row = (idx.list || []).filter(function (x) { return x.c === it.c; })[0];
+    if (!row) { thsPlaceholder("chart-ths-cumx", "该板块没有指数序列（只有行业板块有）"); return; }
     var c = charts["chart-ths-cumx"] || (charts["chart-ths-cumx"] = echarts.init(host));
     var off = Math.max(0, dates.length - 90);
     var xs = dates.slice(off);
