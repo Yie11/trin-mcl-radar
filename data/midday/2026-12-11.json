@@ -1,0 +1,77 @@
+{
+ "date": "2026-12-11",
+ "points": [
+  {
+   "t": "10:02",
+   "amt": 5009.4,
+   "up": null,
+   "down": null,
+   "flat": null,
+   "trin": null,
+   "trinv": null,
+   "limUp": null,
+   "limDown": null,
+   "flow": null,
+   "idx": {
+    "上证": {
+     "pct": -1.04,
+     "amt": 2340.6
+    },
+    "深成": {
+     "pct": -2.05,
+     "amt": 2668.9
+    }
+   },
+   "src": "腾讯分时",
+   "vol": null
+  },
+  {
+   "t": "11:02",
+   "amt": 8666.3,
+   "up": null,
+   "down": null,
+   "flat": null,
+   "trin": null,
+   "trinv": null,
+   "limUp": null,
+   "limDown": null,
+   "flow": null,
+   "idx": {
+    "上证": {
+     "pct": -1.2,
+     "amt": 4102.7
+    },
+    "深成": {
+     "pct": -2.21,
+     "amt": 4563.6
+    }
+   },
+   "src": "腾讯分时",
+   "vol": null
+  },
+  {
+   "t": "11:30",
+   "amt": 9752.1,
+   "up": null,
+   "down": null,
+   "flat": null,
+   "trin": null,
+   "trinv": null,
+   "limUp": null,
+   "limDown": null,
+   "flow": null,
+   "idx": {
+    "上证": {
+     "pct": -1.02,
+     "amt": 4649.4
+    },
+    "深成": {
+     "pct": -1.91,
+     "amt": 5102.7
+    }
+   },
+   "src": "腾讯分时",
+   "vol": null
+  }
+ ]
+}
