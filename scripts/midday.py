@@ -333,6 +333,36 @@ def now_point():
             "flow": None, "idx": idx, "src": "腾讯分时", "vol": None}, day
 
 
+def tmin(hhmm):
+    """把 HH:MM 折算成开盘后的交易分钟（午休不计）。"""
+    try:
+        h, m = [int(x) for x in str(hhmm).split(":")[:2]]
+    except Exception:  # noqa: BLE001
+        return -1
+    v = h * 60 + m
+    if v <= 690:
+        return v - 570
+    if v < 780:
+        return 120
+    return 120 + (v - 780)
+
+
+def breadth_age(day):
+    """最近一次带家数的点，距现在多少交易分钟；没有则返回 None。"""
+    path = os.path.join(SNAP_DIR, day + ".json")
+    try:
+        data = json.load(open(path, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return None
+    last = None
+    for p in data.get("points") or []:
+        if p.get("up") is not None and p.get("down") is not None:
+            last = p.get("t")
+    if not last:
+        return None
+    return tmin(time.strftime("%H:%M")) - tmin(last)
+
+
 def has_breadth(day):
     path = os.path.join(SNAP_DIR, day + ".json")
     try:
@@ -497,8 +527,10 @@ def main():
             print("分时接口没取到数据")
             return
         hhmm = time.localtime().tm_hour * 100 + time.localtime().tm_min
-        if (1030 <= hhmm <= 1500) and not has_breadth(day):
-            print("  今天还没有完整快照，补抓一次（家数/资金流）")
+        age = breadth_age(day)
+        need = (not has_breadth(day)) or (age is not None and age >= 60)
+        if (1030 <= hhmm <= 1500) and need:
+            print("  家数快照缺/偏旧（%s 分钟），补抓一次" % ("-" if age is None else age))
             try:
                 snap = snapshot()
                 save(snap)
