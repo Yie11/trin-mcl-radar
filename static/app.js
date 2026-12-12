@@ -2564,8 +2564,9 @@
     var host = $("chart-ths-cmp");
     if (!host || !THS.idx) return;
     var idx = THS.idx, dates = idx.dates, sh = idx.sh;
-    var row = (idx.list || []).filter(function (x) { return x.c === it.c; })[0];
-    if (!row) { thsPlaceholder("chart-ths-cmp", "该板块没有指数序列（只有行业板块有）"); return; }
+    var want = it.ic || it.c;
+    var row = (idx.list || []).filter(function (x) { return x.c === want; })[0];
+    if (!row) { thsPlaceholder("chart-ths-cmp", "该板块没有指数序列，换一个试试"); return; }
     var c = charts["chart-ths-cmp"] || (charts["chart-ths-cmp"] = echarts.init(host));
     var b = row ? row.close.slice() : null;
     var off = Math.max(0, dates.length - 90);
@@ -2599,8 +2600,9 @@
     var host = $("chart-ths-cumx");
     if (!host || !THS.idx) return;
     var idx = THS.idx, dates = idx.dates, sh = idx.sh;
-    var row = (idx.list || []).filter(function (x) { return x.c === it.c; })[0];
-    if (!row) { thsPlaceholder("chart-ths-cumx", "该板块没有指数序列（只有行业板块有）"); return; }
+    var want2 = it.ic || it.c;
+    var row = (idx.list || []).filter(function (x) { return x.c === want2; })[0];
+    if (!row) { thsPlaceholder("chart-ths-cumx", "该板块没有指数序列，换一个试试"); return; }
     var c = charts["chart-ths-cumx"] || (charts["chart-ths-cumx"] = echarts.init(host));
     var off = Math.max(0, dates.length - 90);
     var xs = dates.slice(off);

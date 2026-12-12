@@ -1,3 +1,45 @@
+def link_codes(html):
+    """页面里每个板块链接带着 cid：/gn/detail/code/300816/ 之类"""
+    out = {}
+    for cid, name in re.findall(r'href="[^"]*?/(?:gn|thshy|hy)/detail/code/(\d+)/"[^>]*>([^<]{1,20})<', html):
+        out[name.strip()] = cid
+    for cid, name in re.findall(r'href="[^"]*?/code/(\d+)/"[^>]*>([^<]{1,20})<', html):
+        out.setdefault(name.strip(), cid)
+    return out
+
+
+def fetch_kind(kind):
+    page_url, page_tpl = BASE[kind]
+    rows, codes = {}, {}
+    miss = 0
+    for page in range(1, 12):
+        url = page_url if page == 1 else page_tpl % page
+        html = None
+        for attempt in range(3):
+            try:
+                html = get(url, "https://data.10jqka.com.cn/")
+                break
+            except Exception as e:  # noqa: BLE001
+                if attempt == 2:
+                    print("  %s第 %d 页失败：%s" % (kind, page, e))
+                time.sleep(0.8 * (attempt + 1))
+        if html is None:
+            miss += 1
+            if miss >= 2:
+                break
+            continue
+        got = table_rows(html)
+        if not got:
+            break
+        miss = 0
+        for r in got:
+            rows[r[1]] = r
+        codes.update(link_codes(html))
+        time.sleep(0.45)
+    print("  %s %d 个（含代码 %d）" % (kind, len(rows), len(codes)))
+    return rows, codes
+
+
 # -*- coding: utf-8 -*-
 """同花顺板块资金流（当日快照 + 最近 30 天累积）→ data/ths_sectors.js
 
@@ -21,9 +63,9 @@ UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 BASE = {
     "行业": ("https://data.10jqka.com.cn/funds/hyzjl/",
-             "https://data.10jqka.com.cn/funds/hyzjl/field/tradezdf/order/desc/page/%d/ajax/1/free/1/"),
+             "https://data.10jqka.com.cn/funds/hyzjl/field/tradezdf/order/desc/page/%d/"),
     "概念": ("https://data.10jqka.com.cn/funds/gnzjl/",
-             "https://data.10jqka.com.cn/funds/gnzjl/field/tradezdf/order/desc/page/%d/ajax/1/free/1/"),
+             "https://data.10jqka.com.cn/funds/gnzjl/field/tradezdf/order/desc/page/%d/"),
 }
 KEEP = 30
 # 这些「概念」其实是交易制度/指数成分/资金通道，不是题材，混在题材里没意义
@@ -62,32 +104,10 @@ def num(text):
     return float(m.group(0)) if m else None
 
 
-def fetch_kind(kind):
-    page_url, ajax = BASE[kind]
-    rows = {}
-    try:
-        html = get(page_url, "https://data.10jqka.com.cn/")
-        for r in table_rows(html):
-            rows[r[1]] = r
-    except Exception as e:  # noqa: BLE001
-        print("  %s首页失败：%s" % (kind, e))
-    for page in range(2, 12):
-        try:
-            html = get(ajax % page, page_url)
-        except Exception as e:  # noqa: BLE001
-            if page == 2:
-                print("  %s第 %d 页失败：%s" % (kind, page, e))
-            break
-        got = table_rows(html)
-        if not got:
-            break
-        for r in got:
-            rows[r[1]] = r
-        time.sleep(0.6)
-    return rows
-
 
 BOARD_MAP = os.path.join(ROOT, "data", "ths_boards.json")
+CON_IDX = os.path.join(ROOT, "data", "ths_con_idx.json")
+ICMAP = {}
 
 
 def code_map():
@@ -100,6 +120,34 @@ def code_map():
         for it in d.get(k) or []:
             m[(it.get("n") or "").strip()] = it.get("c")
     return m
+
+
+def ic_map():
+    try:
+        return json.load(open(CON_IDX, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def trading_key(rows, hist, today):
+    """今天这批数和上一交易日几乎一样 → 说明今天没开盘，记到上一交易日头上。"""
+    prev = sorted({d for rec in hist.values() for d in (rec.get("net") or {}) if d < today})
+    if not prev:
+        return today
+    lastd = prev[-1]
+    same = tot = 0
+    for r in rows:
+        rec = hist.get(r["n"]) or {}
+        pv = (rec.get("net") or {}).get(lastd)
+        if pv is None:
+            continue
+        tot += 1
+        if abs((pv or 0) - (r["net"] or 0)) < 1e-6:
+            same += 1
+    if tot >= 20 and same / tot >= 0.9:
+        print("  %s 与 %s 数据几乎一致，按非交易日处理" % (today, lastd))
+        return lastd
+    return today
 
 
 def load_old():
@@ -119,11 +167,11 @@ def main():
         pass
 
     CMAP.update(code_map())
+    ICMAP.update(ic_map())
     today = time.strftime("%Y-%m-%d")
     rows = []
     for kind in ("行业", "概念"):
-        data = fetch_kind(kind)
-        print("  %s %d 个" % (kind, len(data)))
+        data, codes = fetch_kind(kind)
         for name, r in data.items():
             net = num(r[6]) if len(r) > 6 else None
             chg = num(r[3]) if len(r) > 3 else None
@@ -138,7 +186,7 @@ def main():
                     amt = round(fin + fout, 2)
             rows.append({"n": name.strip(), "k": kind, "net": round(net, 2),
                          "chg": None if chg is None else round(chg, 2),
-                         "amt": amt, "c": CMAP.get(name.strip())})
+                         "amt": amt, "c": codes.get(name.strip()) or CMAP.get(name.strip())})
     if not rows:
         print("没有拿到数据，保留旧文件")
         return 1
@@ -156,6 +204,15 @@ def main():
                 hist[it["n"]] = {"k": it.get("k"), "net": dict(it.get("net") or {}),
                                  "chg": dict(it.get("chg") or {}),
                                  "amt": dict(it.get("amt") or {})}
+    # 非交易日（周末/节假日）同花顺页面还是上一交易日的数：数值几乎一致就把这批记到上一交易日，
+    # 否则周六会凭空多出一行和周五一模一样的「周六数据」。
+    today = trading_key(rows, hist, today)
+    for rec in hist.values():
+        for kk in ("net", "chg", "amt"):
+            dd = rec.get(kk) or {}
+            for bad in [x for x in list(dd) if x > today]:
+                dd.pop(bad, None)
+
     for r in rows:
         rec = hist.setdefault(r["n"], {"k": r["k"], "net": {}, "chg": {}, "amt": {}})
         rec["k"] = r["k"]
@@ -184,6 +241,12 @@ def main():
         out_list.append({"n": name, "k": r["k"], "c": r.get("c"), "net": net,
                          "chg": chg, "amt": amt})
     out_list.sort(key=lambda x: -(x["net"].get(today) or -1e9))
+
+    # 挂上概念指数代码（885xxx），前端用来画板块 vs 上证
+    for it in out_list:
+        cid = it.get("c")
+        if cid and cid in ICMAP:
+            it["ic"] = (ICMAP[cid] or {}).get("code")
 
     payload = {
         "meta": {

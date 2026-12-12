@@ -15,6 +15,8 @@ import urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "ths_idx.js")
 BOARDS = os.path.join(ROOT, "data", "ths_boards.json")
+CON_MAP = os.path.join(ROOT, "data", "ths_con_idx.json")
+SEC_JS = os.path.join(ROOT, "data", "ths_sectors.js")
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 KEEP = 120
@@ -68,20 +70,38 @@ def main():
         pass
 
     boards = json.load(open(BOARDS, encoding="utf-8"))
-    ind = boards.get("ind") or []  # 概念板块的指数接口 502，只抓行业
-    print("行业板块 %d 个" % len(ind))
+    ind = [{"c": it["c"], "n": it["n"], "k": "行业"} for it in (boards.get("ind") or [])]
+    # 概念板块：cid(30xxxx) → 885xxx 指数代码
+    try:
+        cmap = json.load(open(CON_MAP, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        cmap = {}
+    try:
+        ss = open(SEC_JS, encoding="utf-8").read()
+        sec = json.loads(ss[ss.index("=") + 1:].rstrip().rstrip(";"))
+    except Exception:  # noqa: BLE001
+        sec = {"list": []}
+    for it in sec.get("list") or []:
+        if it.get("k") != "概念" or not it.get("c"):
+            continue
+        code = (cmap.get(it["c"]) or {}).get("code")
+        if code:
+            ind.append({"c": code, "n": it["n"], "k": "概念"})
+    print("板块 %d 个（行业 %d + 概念 %d）" % (
+        len(ind), len(boards.get("ind") or []), len(ind) - len(boards.get("ind") or [])))
 
     series = {}
     lock = threading.Lock()
 
     def work(item):
         code, name = item["c"], item["n"]
+        kind = item.get("k") or "行业"
         for attempt in range(3):
             try:
                 s = ths_kline(code)
                 if s:
                     with lock:
-                        series[code] = (name, s)
+                        series[code] = (name, s, kind)
                     return
             except Exception:  # noqa: BLE001
                 time.sleep(0.8 * (attempt + 1))
@@ -92,8 +112,8 @@ def main():
         t = threading.Thread(target=work, args=(item,))
         t.start()
         threads.append(t)
-        time.sleep(0.25)
-        if i % 6 == 5:
+        time.sleep(0.12)
+        if i % 8 == 7:
             for t in threads:
                 t.join()
             threads = []
@@ -106,12 +126,12 @@ def main():
         return 1
 
     dates = sorted(sh)[-KEEP:]
-    dates = [d for d in dates if all(d in s for _, s in series.values())] if series else dates
+    dates = [d for d in dates if all(d in s for _, s, _k in series.values())] if series else dates
     print("公共交易日 %d 天（%s ~ %s）" % (len(dates), dates[0], dates[-1]))
 
     out_list = []
-    for code, (name, s) in series.items():
-        out_list.append({"c": code, "n": name, "k": "概念" if not code.startswith("88") else "行业",
+    for code, (name, s, kind) in series.items():
+        out_list.append({"c": code, "n": name, "k": kind,
                          "close": [round(s[d], 2) for d in dates]})
     out_list.sort(key=lambda x: x["c"])
 
