@@ -2633,6 +2633,49 @@
     }, true);
   }
 
+  function thsDrawDaily(it) {
+    var host = $("chart-ths-daily");
+    if (!host || !THS.d) return;
+    var dates = THS.d.dates || [];
+    if (dates.length < 2) {
+      thsPlaceholder("chart-ths-daily", "从 12-11 起每天记一笔，攒够 2 个交易日就能画出柱子");
+      return;
+    }
+    var c = charts["chart-ths-daily"] || (charts["chart-ths-daily"] = echarts.init(host));
+    var nets = dates.map(function (d) { return thsNet(it, d); });
+    var ma = [];
+    var acc = [];
+    nets.forEach(function (v) {
+      acc.push(v);
+      if (v === null) { ma.push(null); return; }
+      var seg = acc.slice(-5).filter(function (x) { return x !== null; });
+      ma.push(+(seg.reduce(function (a, b) { return a + b; }, 0) / seg.length).toFixed(2));
+    });
+    var off = Math.max(0, dates.length - 60);
+    c.setOption({
+      animationDuration: 300,
+      grid: { left: 46, right: 16, top: 16, bottom: 24 },
+      tooltip: { trigger: "axis", backgroundColor: "rgba(18,24,32,.96)", borderColor: "#2a3542",
+        textStyle: { color: "#e8eef6", fontSize: 11 },
+        formatter: function (ps) {
+          var p = ps[0];
+          var v = p.value;
+          return p.axisValue + "<br/>" + it.n + " 净额 " + (v > 0 ? "+" : "") + v + " 亿";
+        } },
+      xAxis: { type: "category", data: dates.slice(off), axisLabel: { color: "#7f8b98", fontSize: 9, formatter: fmtMD }, axisLine: { lineStyle: { color: "#2a3542" } } },
+      yAxis: { type: "value", axisLabel: { color: "#7f8b98", fontSize: 9 }, splitLine: { lineStyle: { color: "rgba(255,255,255,.05)" } } },
+      series: [
+        { name: "净额", type: "bar", data: nets.slice(off).map(function (v) {
+            return { value: v, itemStyle: { color: v >= 0 ? "#e5484d" : "#2fb37b" } }; }),
+          barMaxWidth: 14,
+          markLine: { silent: true, symbol: "none", lineStyle: { color: "rgba(255,255,255,.30)" },
+            data: [{ yAxis: 0 }], label: { show: false } } },
+        { name: "5 日均", type: "line", data: ma.slice(off), symbol: "none", smooth: true,
+          lineStyle: { width: 1.2, color: "#f2c14e" }, itemStyle: { color: "#f2c14e" } }
+      ]
+    }, true);
+  }
+
   function thsDrawNet() {
     var host = $("chart-ths-net");
     if (!host || !THS.d) return;
@@ -2687,6 +2730,7 @@
     $("ths-brief").innerHTML = bits.join("，") + "。";
     thsDrawCmp(it);
     thsDrawCumx(it);
+    thsDrawDaily(it);
     thsDrawNet();
   }
 
