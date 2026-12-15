@@ -230,30 +230,6 @@
    "vol": null
   },
   {
-   "t": "13:33",
-   "amt": 9775.9,
-   "up": null,
-   "down": null,
-   "flat": null,
-   "trin": null,
-   "trinv": null,
-   "limUp": null,
-   "limDown": null,
-   "flow": null,
-   "idx": {
-    "上证": {
-     "pct": -0.06,
-     "amt": 4686.0
-    },
-    "深成": {
-     "pct": -0.14,
-     "amt": 5089.9
-    }
-   },
-   "src": "腾讯分时",
-   "vol": null
-  },
-  {
    "t": "13:34",
    "up": 1821,
    "down": 3579,
@@ -360,6 +336,30 @@
      "amt": 67.4
     }
    }
+  },
+  {
+   "t": "13:46",
+   "amt": 10152.6,
+   "up": null,
+   "down": null,
+   "flat": null,
+   "trin": null,
+   "trinv": null,
+   "limUp": null,
+   "limDown": null,
+   "flow": null,
+   "idx": {
+    "上证": {
+     "pct": -0.05,
+     "amt": 4875.2
+    },
+    "深成": {
+     "pct": -0.02,
+     "amt": 5277.4
+    }
+   },
+   "src": "腾讯分时",
+   "vol": null
   }
  ]
 }
