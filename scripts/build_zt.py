@@ -143,6 +143,43 @@ def main():
     zb = (fetch_pool("zb", date) or {}).get("pool") or []
     dt = (fetch_pool("dt", date) or {}).get("pool") or []
 
+    # 先找上一交易日：回封票要用昨日连板数推今日板数
+    pdate, pzt = prev_trading(date, days)
+    p_codes = {x.get("c"): (x.get("lbc") or 1) for x in pzt}
+
+    # 东财把「炸板后回封」的票放进炸板池、不放进涨停池（如 2026-12-15 华新精科），
+    # 这里按收盘涨跌停阈值把它们并进涨停池，标 refill，连板数 = 昨日连板 + 1。
+    def _limit_pct(x):
+        c = str(x.get("c") or "")
+        n = x.get("n") or ""
+        if "ST" in n.upper():
+            return 4.8
+        if c.startswith(("300", "301", "688", "689")):
+            return 19.8
+        if c.startswith(("8", "4", "92")):
+            return 29.8
+        return 9.8
+
+    sealed = []
+    for x in zb:
+        try:
+            zdp = float(x.get("zdp") or 0)
+        except (TypeError, ValueError):
+            zdp = 0.0
+        if zdp >= _limit_pct(x):
+            sealed.append(x)
+    sealed_ids = set(id(x) for x in sealed)
+    for x in sealed:
+        c = x.get("c")
+        y = dict(x)
+        y["lbc"] = (p_codes.get(c) or ((x.get("zttj") or {}).get("ct") or 1)) + 1
+        y["fund"] = 0
+        y["refill"] = True
+        y["lbt"] = 0
+        y["zdp"] = float(x.get("zdp") or 0)
+        zt.append(y)
+    zb_open = [x for x in zb if id(x) not in sealed_ids]
+
     # ---- 板块梯队 ----
     sec = {}
     for it in zt:
@@ -186,6 +223,12 @@ def main():
         sc += min(s["n"] * 3, 18)
         sc += min(s["nlb"] * 2, 6)
         sc += 8 if zbc == 0 else (4 if zbc == 1 else 0)
+        if zbc >= 5:
+            sc -= 8
+        elif zbc >= 2:
+            sc -= 4
+        if it.get("refill"):
+            sc -= 2
         sc += 6 if fbt and fbt <= 100000 else (3 if fbt and fbt <= 130000 else 0)
         sc += 6 if fc >= 0.10 else (3 if fc >= 0.05 else 1)
         if 5 <= hs <= 25:
@@ -223,6 +266,8 @@ def main():
             tags.append("封单强")
         if lbc == max_lbc and max_lbc >= 2:
             tags.append("市场最高板")
+        if it.get("refill"):
+            tags.append("回封")
 
         fl_info = flows.get(k) or {}
         rows.append({
@@ -236,8 +281,6 @@ def main():
     rows.sort(key=lambda x: (-x["score"], -x["lbc"], x["fbt"]))
 
     # ---- 情绪 & 晋级率 ----
-    pdate, pzt = prev_trading(date, days)
-    p_codes = {x.get("c"): (x.get("lbc") or 1) for x in pzt}
     p_lb = [c for c, v in p_codes.items() if v >= 2]
     p_sb = [c for c, v in p_codes.items() if v == 1]
     today_codes = {x.get("c"): (x.get("lbc") or 1) for x in zt}
@@ -287,7 +330,7 @@ def main():
     secs.sort(key=lambda x: (-x["nzt"], -x["max"]))
 
     zb_rows = []
-    for it in zb:
+    for it in zb_open:
         zb_rows.append({"c": it.get("c"), "n": it.get("n"), "k": it.get("hybk") or "其他",
                         "pct": round(it.get("zdp") or 0, 2), "zbc": it.get("zbc") or 0,
                         "fbt": it.get("fbt") or 0, "amt": round((it.get("amount") or 0) / 1e8, 2),
@@ -299,8 +342,8 @@ def main():
         "meta": {"date": date, "generatedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
                  "source": "东财涨停板行情（push2ex）", "prevDate": pdate},
         "emotion": {
-            "zt": len(zt), "dt": len(dt), "zb": len(zb),
-            "zbRate": round(len(zb) / (len(zt) + len(zb)) * 100, 1) if (zt or zb) else None,
+            "zt": len(zt), "dt": len(dt), "zb": len(zb_open),
+            "zbRate": round(len(zb_open) / (len(zt) + len(zb_open)) * 100, 1) if (zt or zb_open) else None,
             "maxLbc": max_lbc,
             "lianban": sum(1 for x in zt if (x.get("lbc") or 1) >= 2),
             "shouban": sum(1 for x in zt if (x.get("lbc") or 0) == 1),
