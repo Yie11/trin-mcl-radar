@@ -2858,6 +2858,12 @@
     var e = Z.emotion || {};
     var d = (Z.meta && Z.meta.date) ? Z.meta.date : "";
     $("lt-asof").textContent = d.slice(4, 6) + "-" + d.slice(6, 8) + " 收盘 · 涨停 " + e.zt + " 只 · " + (Z.meta && Z.meta.source || "");
+    var tp = e.temp;
+    var tcls = tp == null ? "" : (tp >= 60 ? "hot" : tp >= 45 ? "mid" : "cold");
+    $("lt-temp").innerHTML = tp == null ? "" :
+      '<span class="lt-temp-n ' + tcls + '">' + tp.toFixed(0) + '</span>' +
+      '<span class="lt-temp-l">市场情绪温度 <b>' + esc(e.tempLabel || "") + "</b>" +
+      '<em>涨停/跌停 · 炸板率 · 晋级率 · 最高板 · 昨涨停今日</em></span>';
     $("lt-emo-line").innerHTML = "涨停 <b>" + e.zt + "</b> · 跌停 <b>" + e.dt + "</b> · 炸板 <b>" + e.zb +
       "</b>（炸板率 " + e.zbRate + "%） · 最高 <b>" + e.maxLbc + " 板</b> · 连板 " + e.lianban + " 只 · 首板 " + e.shouban + " 只";
 
@@ -2881,6 +2887,19 @@
     }).join("") || '<div class="lt-empty">暂无板块梯队</div>';
 
     $("lt-list").innerHTML = (Z.zt || []).slice(0, 15).map(ltRow).join("");
+
+    $("lt-sec-emo").innerHTML = (Z.secEmo || []).map(function (x) {
+      return '<div class="lt-row">' +
+        '<div class="lt-r1"><b class="lt-name">' + esc(x.n) + '</b><span class="lt-lb">' + esc(x.stage || "") + '</span>' +
+        '<span class="lt-score">' + x.score + " 分</span></div>" +
+        '<div class="lt-r2">涨停 ' + x.zt + " · 连板 " + x.lb + " · 最高 " + x.max + " 板 · 炸板 " + x.zb +
+        "（" + x.zbRate + "%）· 跌停 " + x.dt + "</div>" +
+        '<div class="lt-r4">晋级率 ' + (x.jjl == null ? "-" : x.jjl + "%") + " · 昨涨停今 " +
+        (x.prem == null ? "-" : (x.prem > 0 ? "+" : "") + x.prem + "%") + " · 涨跌 " +
+        (x.chg == null ? "-" : (x.chg > 0 ? "+" : "") + x.chg + "%") + " · 资金 " +
+        (x.net == null ? "-" : (x.net > 0 ? "+" : "") + x.net + " 亿") +
+        (x.r == null ? "" : " · R " + (x.r > 0 ? "+" : "") + x.r + " pp") + "</div></div>";
+    }).join("") || '<div class="lt-empty">暂无板块情绪</div>';
 
     var du = Z.duanban || [];
     $("lt-duan").innerHTML = du.length ? du.map(function (x) {

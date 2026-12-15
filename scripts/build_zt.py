@@ -116,12 +116,32 @@ def ths_flows():
         for it in d["list"]:
             net = (it.get("net") or {}).get(date)
             amt = (it.get("amt") or {}).get(date)
+            chg = (it.get("chg") or {}).get(date)
             if net is None:
                 continue
-            out[it["n"]] = {"net": net, "amt": amt}
+            out[it["n"]] = {"net": net, "amt": amt, "chg": chg}
+        out["__mkt__"] = {"mkt": (d.get("meta") or {}).get("mktPct")}
         return out
     except Exception:  # noqa: BLE001
         return {}
+
+
+def emo_score(e):
+    """板块情绪分 0-100：涨停/连板/最高板 加分，炸板/跌停/昨日断板扣分。"""
+    s = 0
+    s += min(e["zt"], 6) * 6
+    s += min(e["lb"], 4) * 5
+    s += min(e["max"], 5) * 4
+    zr = e.get("zbRate") or 0
+    s += 10 if zr < 20 else (5 if zr < 40 else (-6 if zr >= 60 else 0))
+    jjl = e.get("jjl")
+    if jjl is not None:
+        s += 10 if jjl >= 40 else (5 if jjl >= 20 else (-5 if jjl < 10 else 0))
+    prem = e.get("prem")
+    if prem is not None:
+        s += 8 if prem > 2 else (4 if prem > 0 else (-6 if prem > -2 else (-10 if prem > -4 else -14)))
+    s -= min(e["dt"], 3) * 6
+    return max(0, min(100, s))
 
 
 def main():
@@ -314,11 +334,11 @@ def main():
             duan.append(item)
     duan.sort(key=lambda x: (-x["prevLbc"], -(x.get("pct") or -99)))
 
-    # 昨日涨停今日平均涨幅（给情绪用）
+    # 昨日涨停今日行情（整体溢价 + 板块溢价共用）
+    p_q = tx_quotes([x.get("c") for x in pzt if x.get("c")])
     yest_premium = None
-    if pzt:
-        all_q = tx_quotes([x.get("c") for x in pzt if x.get("c")][:120])
-        vals = [v["pct"] for v in all_q.values() if v.get("pct") is not None]
+    if p_q:
+        vals = [v["pct"] for v in p_q.values() if v.get("pct") is not None]
         if vals:
             yest_premium = round(sum(vals) / len(vals), 2)
 
@@ -328,6 +348,103 @@ def main():
         secs.append({"n": k, "nzt": s["n"], "nlb": s["nlb"], "max": s["max"],
                      "net": f.get("net")})
     secs.sort(key=lambda x: (-x["nzt"], -x["max"]))
+
+    emo = {
+        "zt": len(zt), "dt": len(dt), "zb": len(zb_open),
+        "zbRate": round(len(zb_open) / (len(zt) + len(zb_open)) * 100, 1) if (zt or zb_open) else None,
+        "maxLbc": max_lbc,
+        "lianban": sum(1 for x in zt if (x.get("lbc") or 1) >= 2),
+        "shouban": sum(1 for x in zt if (x.get("lbc") or 0) == 1),
+        "jjl": jjl, "sbJjl": sb_jjl, "yestPremium": yest_premium,
+    }
+
+    # ---- 板块情绪（涨停/连板/最高/炸板/跌停 + 昨日连板晋级率 + 昨日涨停今日溢价 + 资金） ----
+    def sec_of(x):
+        return x.get("hybk") or "其他"
+
+    smap = {}
+
+    def _s(k):
+        return smap.setdefault(k, {"n": k, "zt": 0, "lb": 0, "max": 0, "zb": 0, "dt": 0,
+                                   "prev": 0, "prem": None, "jjl": None,
+                                   "chg": None, "net": None, "amt": None, "r": None})
+
+    for x in zt:
+        e = _s(sec_of(x))
+        e["zt"] += 1
+        lb = x.get("lbc") or 1
+        if lb >= 2:
+            e["lb"] += 1
+        e["max"] = max(e["max"], lb)
+    for x in zb_open:
+        _s(sec_of(x))["zb"] += 1
+    for x in dt:
+        _s(sec_of(x))["dt"] += 1
+
+    p_by_sec = {}
+    for x in pzt:
+        p_by_sec.setdefault(sec_of(x), []).append((x.get("c"), x.get("lbc") or 1))
+    for k, items in p_by_sec.items():
+        e = _s(k)
+        e["prev"] = len(items)
+        vals = [p_q[c]["pct"] for c, _ in items if c in p_q]
+        if vals:
+            e["prem"] = round(sum(vals) / len(vals), 2)
+        plb = [c for c, lb in items if lb >= 2]
+        if plb:
+            got = [c for c in plb if c in today_codes]
+            e["jjl"] = round(len(got) / len(plb) * 100, 1)
+
+    def match_ths(k):
+        if k in flows:
+            return flows[k]
+        for tn, tv in flows.items():
+            if tn == "__mkt__":
+                continue
+            if tn.startswith(k) or k.startswith(tn):
+                return tv
+        return None
+
+    mkt = (flows.get("__mkt__") or {}).get("mkt")
+    for k, e in smap.items():
+        t = match_ths(k)
+        if t:
+            e["net"] = t.get("net")
+            e["amt"] = t.get("amt")
+            e["chg"] = t.get("chg")
+            if t.get("net") is not None and t.get("amt"):
+                e["r"] = round(t["net"] / t["amt"] * 100 - (mkt or 0), 2)
+
+    for e in smap.values():
+        tot = e["zt"] + e["zb"]
+        e["zbRate"] = round(e["zb"] / tot * 100, 1) if tot else 0
+        e["score"] = emo_score(e)
+
+    for e in smap.values():
+        sc = e["score"]
+        if e["dt"] >= 2 and sc < 60:
+            e["stage"] = "退潮"
+        elif sc >= 75:
+            e["stage"] = "高潮"
+        elif sc >= 55:
+            e["stage"] = "发酵"
+        elif sc >= 35:
+            e["stage"] = "分歧"
+        else:
+            e["stage"] = "退潮"
+    sec_emo = sorted(smap.values(), key=lambda x: (-x["score"], -x["zt"], -x["max"]))[:14]
+    sec_emo = [e for e in sec_emo if e["zt"] or e["dt"] or e["zb"]]
+
+    # ---- 市场情绪温度 0-100 ----
+    r1 = 35 * (emo["zt"] / (emo["zt"] + emo["dt"])) if (emo["zt"] + emo["dt"]) else 17.5
+    r2 = 25 * (1 - (emo.get("zbRate") or 0) / 100.0)
+    r3 = 20 * (min(emo["jjl"] or 0, 50) / 50.0)
+    r4 = 10 * (min(emo["maxLbc"] or 0, 7) / 7.0)
+    r5 = 10 * max(0.0, min(1.0, ((emo.get("yestPremium") or 0) + 5) / 10.0))
+    temp = round(r1 + r2 + r3 + r4 + r5, 1)
+    emo["temp"] = temp
+    emo["tempLabel"] = ("情绪高潮" if temp >= 75 else "情绪发酵" if temp >= 60
+                        else "分歧" if temp >= 45 else "退潮" if temp >= 30 else "冰点")
 
     zb_rows = []
     for it in zb_open:
@@ -341,18 +458,12 @@ def main():
     payload = {
         "meta": {"date": date, "generatedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
                  "source": "东财涨停板行情（push2ex）", "prevDate": pdate},
-        "emotion": {
-            "zt": len(zt), "dt": len(dt), "zb": len(zb_open),
-            "zbRate": round(len(zb_open) / (len(zt) + len(zb_open)) * 100, 1) if (zt or zb_open) else None,
-            "maxLbc": max_lbc,
-            "lianban": sum(1 for x in zt if (x.get("lbc") or 1) >= 2),
-            "shouban": sum(1 for x in zt if (x.get("lbc") or 0) == 1),
-            "jjl": jjl, "sbJjl": sb_jjl, "yestPremium": yest_premium,
-        },
+        "emotion": emo,
         "sectors": secs[:20],
         "zt": rows,
         "duanban": duan,
         "zb": zb_rows,
+        "secEmo": sec_emo,
     }
     with open(os.path.join(ZT_DIR, date + ".json"), "w", encoding="utf-8") as f:
         json.dump({"date": date, "zt": zt, "zb": zb, "dt": dt}, f, ensure_ascii=False)
