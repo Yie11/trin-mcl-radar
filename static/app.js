@@ -2817,6 +2817,92 @@
     });
   }
 
+  // ---------- 龙头候选（涨停复盘） ----------
+  function ltClock(t) {
+    if (!t) return "--";
+    var s = String(t);
+    while (s.length < 6) s = "0" + s;
+    return s.slice(0, 2) + ":" + s.slice(2, 4);
+  }
+
+  function ltTags(tags) {
+    return (tags || []).map(function (t) {
+      var cls = "lt-tag";
+      if (t === "身位龙" || t === "市场最高板") cls += " hot";
+      else if (t === "一字" || t === "独苗") cls += " warn";
+      else if (t === "换手龙" || t === "封单强" || t === "容量中军") cls += " good";
+      return '<i class="' + cls + '">' + esc(t) + "</i>";
+    }).join("");
+  }
+
+  function ltRow(it) {
+    var sub = it.k + " · 涨停 " + it.secN + " 家 / 最高 " + it.secMax + " 板 · 板块内第 " + it.rank + " 身位";
+    var meta = "首封 " + ltClock(it.fbt) + " · 炸板 " + it.zbc + " 次 · 封单 " + it.fund.toFixed(2) + " 亿 · 封成比 " +
+      it.fc + "% · 封流比 " + it.fl + "% · 成交 " + it.amt.toFixed(1) + " 亿 · 换手 " + it.hs + "% · 流通 " + it.ltsz + " 亿";
+    return '<div class="lt-row">' +
+      '<div class="lt-r1"><b class="lt-name">' + esc(it.n) + '</b><span class="lt-code">' + it.c + "</span>" +
+      '<span class="lt-lb">' + (it.lbc >= 2 ? it.lbc + " 板" : "首板") + "</span>" +
+      '<span class="lt-score">' + it.score + " 分</span></div>" +
+      '<div class="lt-r2">' + esc(sub) + "</div>" +
+      '<div class="lt-r3">' + ltTags(it.tags) + "</div>" +
+      '<div class="lt-r4">' + esc(meta) + "</div>" +
+      "</div>";
+  }
+
+  function renderLongtou() {
+    var box = $("longtou-box");
+    if (!box) return;
+    var Z = window.ZT;
+    if (!Z || !Z.zt || !Z.zt.length) { box.hidden = true; return; }
+    box.hidden = false;
+    var e = Z.emotion || {};
+    var d = (Z.meta && Z.meta.date) ? Z.meta.date : "";
+    $("lt-asof").textContent = d.slice(4, 6) + "-" + d.slice(6, 8) + " 收盘 · 涨停 " + e.zt + " 只 · " + (Z.meta && Z.meta.source || "");
+    $("lt-emo-line").innerHTML = "涨停 <b>" + e.zt + "</b> · 跌停 <b>" + e.dt + "</b> · 炸板 <b>" + e.zb +
+      "</b>（炸板率 " + e.zbRate + "%） · 最高 <b>" + e.maxLbc + " 板</b> · 连板 " + e.lianban + " 只 · 首板 " + e.shouban + " 只";
+
+    var tags = [];
+    if (e.dt > e.zt) tags.push(["跌停多于涨停 · 退潮", "warn"]);
+    else if (e.jjl != null && e.jjl >= 35) tags.push(["晋级率较高 · 情绪回暖", "good"]);
+    else if (e.jjl != null && e.jjl < 20) tags.push(["晋级率偏低 · 接力难", "warn"]);
+    if (e.zbRate != null && e.zbRate >= 35) tags.push(["炸板率高 · 分歧大", "warn"]);
+    if (e.yestPremium != null) tags.push(["昨涨停今日 " + (e.yestPremium > 0 ? "+" : "") + e.yestPremium + "%", e.yestPremium > 0 ? "good" : "warn"]);
+    if (e.jjl != null) tags.push(["连板晋级率 " + e.jjl + "%", "info"]);
+    if (e.sbJjl != null) tags.push(["首板晋级率 " + e.sbJjl + "%", "info"]);
+    $("lt-emo-tags").innerHTML = tags.map(function (t) {
+      return '<i class="lt-tag ' + t[1] + '">' + esc(t[0]) + "</i>";
+    }).join("");
+
+    var secs = (Z.sectors || []).slice(0, 8);
+    $("lt-sec-list").innerHTML = secs.map(function (s) {
+      return '<div class="lt-sec"><span class="lt-sec-n">' + esc(s.n) + "</span>" +
+        '<span class="lt-sec-v">涨停 <b>' + s.nzt + "</b> · 连板 " + s.nlb + " · 最高 <b>" + s.max + " 板</b>" +
+        (s.net != null ? " · 资金净额 " + (s.net > 0 ? "+" : "") + s.net + " 亿" : "") + "</span></div>";
+    }).join("") || '<div class="lt-empty">暂无板块梯队</div>';
+
+    $("lt-list").innerHTML = (Z.zt || []).slice(0, 15).map(ltRow).join("");
+
+    var du = Z.duanban || [];
+    $("lt-duan").innerHTML = du.length ? du.map(function (x) {
+      return '<div class="lt-row">' +
+        '<div class="lt-r1"><b class="lt-name">' + esc(x.n) + '</b><span class="lt-code">' + x.c + "</span>" +
+        '<span class="lt-lb">昨日 ' + x.prevLbc + " 板</span>" +
+        '<span class="lt-score ' + (x.pct > 0 ? "up" : (x.pct < 0 ? "dn" : "")) + '">' +
+        (x.pct > 0 ? "+" : "") + x.pct + "%</span></div>" +
+        '<div class="lt-r2">' + esc(x.k) + " · 收盘位置 " + x.closePos + "% · 成交 " + x.amt + " 亿 · 换手 " + x.hs + "%" +
+        (x.res ? " · " + x.res : "") + "</div></div>";
+    }).join("") : '<div class="lt-empty">今日没有昨日连板断板的票</div>';
+
+    var zbs = (Z.zb || []).slice(0, 12);
+    $("lt-zb").innerHTML = zbs.length ? zbs.map(function (x) {
+      return '<div class="lt-row">' +
+        '<div class="lt-r1"><b class="lt-name">' + esc(x.n) + '</b><span class="lt-code">' + x.c + "</span>" +
+        '<span class="lt-lb">' + (x.lbc >= 2 ? x.lbc + " 天" : "") + " 炸 " + x.zbc + " 次</span>" +
+        '<span class="lt-score ' + (x.pct > 0 ? "up" : "dn") + '">' + (x.pct > 0 ? "+" : "") + x.pct + "%</span></div>" +
+        '<div class="lt-r2">' + esc(x.k) + " · 首封 " + ltClock(x.fbt) + " · 成交 " + x.amt + " 亿 · 换手 " + x.hs + "%</div></div>";
+    }).join("") : '<div class="lt-empty">今日没有炸板股票</div>';
+  }
+
   function boot() {
     if (!DATA || !DATA.days || !DATA.days.length) {
       $("subline").textContent = "暂无数据，请先运行 python scripts/build_history.py";
@@ -2837,6 +2923,7 @@
     setTimeout(initShare, 1200);
     setTimeout(initSplit, 1400);
     setTimeout(initMidday, 1500);
+    renderLongtou();
     loadScript("data/trin_vol.js?t=" + Math.floor(Date.now() / 60000), function () {
       TV = window.TRIN_VOL || null;
       if (!TV) return;

@@ -83,6 +83,34 @@
       </div>
     </section>
 
+    <!-- 龙头候选（涨停复盘，每日收盘后更新） -->
+    <section class="sectors" id="longtou-box" hidden>
+      <div class="sec-head">
+        <h2>龙头候选 · 涨停复盘</h2>
+        <span class="sec-asof" id="lt-asof">--</span>
+      </div>
+      <div class="card" id="lt-emo">
+        <div class="lt-emo-line" id="lt-emo-line">--</div>
+        <div class="lt-tags" id="lt-emo-tags"></div>
+      </div>
+      <div class="card">
+        <div class="chart-title">板块梯队 <em>按涨停家数排序，红=最高板高度</em></div>
+        <div id="lt-sec-list" class="lt-sec-list"></div>
+      </div>
+      <div class="card">
+        <div class="chart-title">龙头候选 <em>身位 + 板块 + 封板质量 + 换手；盘后自动更新</em></div>
+        <div id="lt-list" class="lt-list"></div>
+      </div>
+      <div class="card">
+        <div class="chart-title">断板观察 <em>昨日连板今日未封（看承接：收盘位置 / 跌幅 / 量）</em></div>
+        <div id="lt-duan" class="lt-list"></div>
+      </div>
+      <div class="card">
+        <div class="chart-title">今日炸板 <em>盘中封过又开，炸板次数多的要小心</em></div>
+        <div id="lt-zb" class="lt-list"></div>
+      </div>
+    </section>
+
     <!-- 图表区 -->
     <section class="charts">
       <div class="chart-head">
@@ -370,7 +398,7 @@
 // 数据与代码都带时间戳加载：每次打开抓最新的，绕开手机浏览器强缓存
 (function () {
   var v = "?v=" + Math.floor(Date.now() / 60000);
-  var files = ["data/history.js", "data/turnover.js", "static/app.js"];
+  var files = ["data/history.js", "data/turnover.js", "data/zt.js", "static/app.js"];
   (function next(i) {
     if (i >= files.length) return;
     var s = document.createElement("script");
