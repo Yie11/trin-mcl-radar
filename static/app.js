@@ -2928,11 +2928,12 @@
       return '<div class="lt-row">' +
         '<div class="lt-r1"><b class="lt-name">' + esc(x.n) + '</b><span class="lt-code">' + x.c + "</span>" +
         '<span class="lt-lb">昨日 ' + x.prevLbc + " 板</span>" +
+        lhbBadge(x.c) +
         '<span class="lt-score ' + (x.pct > 0 ? "up" : (x.pct < 0 ? "dn" : "")) + '">' +
         (x.pct > 0 ? "+" : "") + x.pct + "%</span></div>" +
         '<div class="lt-r2">' + esc(x.k) + " · 收盘位置 " + x.closePos + "% · 成交 " + x.amt + " 亿 · 换手 " + x.hs + "%" +
         (x.res ? " · " + x.res : "") +
-        (lhbOf(x.c) ? " · 龙虎榜净买 " + lhbOf(x.c).net.toFixed(2) + " 亿" : "") + "</div></div>";
+"</div></div>";
     }).join("") : '<div class="lt-empty">今日没有昨日连板断板的票</div>';
 
     var zbs = (Z.zb || []).slice(0, 12);
