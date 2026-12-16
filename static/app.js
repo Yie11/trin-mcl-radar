@@ -2836,14 +2836,17 @@
   }
 
   function ltRow(it) {
-    var sub = it.k + " · 涨停 " + it.secN + " 家 / 最高 " + it.secMax + " 板 · 板块内第 " + it.rank + " 身位";
+    var sub = it.k + " · 涨停 " + it.secN + " 家 / 最高 " + it.secMax + " 板 · 板块内第 " + it.rank + " 身位" +
+      "（同花顺概念）";
+    var allB = (it.boards || []).length > 1
+      ? "<div class=\"lt-r2\">同花顺概念：" + esc((it.boards || []).join(" / ")) + "</div>" : "";
     var meta = "首封 " + ltClock(it.fbt) + " · 炸板 " + it.zbc + " 次 · 封单 " + it.fund.toFixed(2) + " 亿 · 封成比 " +
       it.fc + "% · 封流比 " + it.fl + "% · 成交 " + it.amt.toFixed(1) + " 亿 · 换手 " + it.hs + "% · 流通 " + it.ltsz + " 亿";
     return '<div class="lt-row">' +
       '<div class="lt-r1"><b class="lt-name">' + esc(it.n) + '</b><span class="lt-code">' + it.c + "</span>" +
       '<span class="lt-lb">' + (it.lbc >= 2 ? it.lbc + " 板" : "首板") + "</span>" +
       '<span class="lt-score">' + it.score + " 分</span></div>" +
-      '<div class="lt-r2">' + esc(sub) + "</div>" +
+      '<div class="lt-r2">' + esc(sub) + "</div>" + allB +
       '<div class="lt-r3">' + ltTags(it.tags) + "</div>" +
       '<div class="lt-r4">' + esc(meta) + "</div>" +
       "</div>";
@@ -2883,7 +2886,7 @@
     $("lt-sec-list").innerHTML = secs.map(function (s) {
       return '<div class="lt-sec"><span class="lt-sec-n">' + esc(s.n) + "</span>" +
         '<span class="lt-sec-v">涨停 <b>' + s.nzt + "</b> · 连板 " + s.nlb + " · 最高 <b>" + s.max + " 板</b>" +
-        (s.net != null ? " · 资金净额 " + (s.net > 0 ? "+" : "") + s.net + " 亿" : "") + "</span></div>";
+        (s.net != null ? " · 资金 " + (s.net > 0 ? "+" : "") + (Math.round(s.net * 10) / 10) + "亿" : "") + "</span></div>";
     }).join("") || '<div class="lt-empty">暂无板块梯队</div>';
 
     $("lt-list").innerHTML = (Z.zt || []).slice(0, 15).map(ltRow).join("");
@@ -2897,7 +2900,7 @@
         '<div class="lt-r4">晋级率 ' + (x.jjl == null ? "-" : x.jjl + "%") + " · 昨涨停今 " +
         (x.prem == null ? "-" : (x.prem > 0 ? "+" : "") + x.prem + "%") + " · 涨跌 " +
         (x.chg == null ? "-" : (x.chg > 0 ? "+" : "") + x.chg + "%") + " · 资金 " +
-        (x.net == null ? "-" : (x.net > 0 ? "+" : "") + x.net + " 亿") +
+        (x.net == null ? "-" : (x.net > 0 ? "+" : "") + (Math.round(x.net * 10) / 10) + " 亿") +
         (x.r == null ? "" : " · R " + (x.r > 0 ? "+" : "") + x.r + " pp") + "</div></div>";
     }).join("") || '<div class="lt-empty">暂无板块情绪</div>';
 

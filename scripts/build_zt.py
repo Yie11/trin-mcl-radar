@@ -1,15 +1,25 @@
 # -*- coding: utf-8 -*-
-"""龙头候选（收盘复盘）：涨停池 + 炸板池 + 跌停池 + 板块梯队 + 断板观察。
+"""龙头候选（收盘复盘）：涨停池 + 炸板池 + 跌停池 + 板块梯队 + 断板观察 + 板块情绪。
 
-数据源：东财 push2ex 涨停板行情（主），腾讯行情（断板股当日快照），同花顺板块资金（板块净额/相对强度，可选）。
+数据源：
+- 东财 push2ex 涨停板行情：涨停池 / 炸板池 / 跌停池（push2 / push2his 被封时仍可用）
+- 腾讯行情：断板股、昨日涨停股的当日快照
+- 同花顺：个股概念（basic.10jqka.com.cn/<code>/concept.html）+ 板块资金（data/ths_sectors.js）
+
+所属板块用同花顺概念口径（一个票可以属于多个概念），「板块梯队 / 板块情绪」的涨停家数也按概念统计，
+板块净额/涨跌幅直接取同花顺同名板块，不再用东财的 hybk 行业分类。
+
 输出：data/zt.js（前端读 window.ZT）、data/zt/<date>.json（留底）。
 """
 import datetime
 import io
 import json
 import os
+import re
 import sys
 import time
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -18,8 +28,12 @@ import core  # noqa: E402
 DATA = os.path.join(ROOT, "data")
 ZT_DIR = os.path.join(DATA, "zt")
 OUT = os.path.join(DATA, "zt.js")
+CONCEPT_CACHE = os.path.join(DATA, "ths_concepts.json")
 UT = "7eea3edcaed734bea9cbfc24409ed989"
 BASE = "https://push2ex.eastmoney.com/"
+THS_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+          "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36")
+CONCEPT_RE = re.compile(r'<td class="gnName"\s+clid="(\d+)"\s*>\s*([^<]+?)\s*</td>')
 
 
 def fetch_pool(kind, date):
@@ -58,24 +72,11 @@ def prev_trading(date, days=None):
     cand = [x for x in (days if days is not None else trading_days()) if x < ds]
     if cand:
         d = cand[-1].replace("-", "")
-        r = fetch_pool("zt", d)
-        if r and r["pool"]:
-            return d, r["pool"]
-    return None, []
-
-
-def _prev_trading_old(date):
-    d = datetime.datetime.strptime(date, "%Y%m%d").date() - datetime.timedelta(days=1)
-    for _ in range(12):
-        if d.weekday() < 5:
-            ds = d.strftime("%Y%m%d")
-            r = fetch_pool("zt", ds)
-            # push2ex 对非交易日也会返回上一交易日的数据，必须用 qdate 核对
-            if r and r["qdate"] == ds and r["pool"]:
-                return ds, r["pool"]
-            if r is None:
-                time.sleep(0.5)
-        d -= datetime.timedelta(days=1)
+        for _ in range(3):
+            r = fetch_pool("zt", d)
+            if r and r["pool"]:
+                return d, r["pool"]
+            time.sleep(0.6)
     return None, []
 
 
@@ -107,7 +108,7 @@ def tx_quotes(codes):
 
 
 def ths_flows():
-    """同花顺板块净额（可选匹配）"""
+    """同花顺板块净额 / 涨跌幅（data/ths_sectors.js 最新一天）。"""
     try:
         s = open(os.path.join(DATA, "ths_sectors.js"), encoding="utf-8").read()
         d = json.loads(s.split("=", 1)[1].rstrip().rstrip(";"))
@@ -124,6 +125,81 @@ def ths_flows():
         return out
     except Exception:  # noqa: BLE001
         return {}
+
+
+def ths_board_names():
+    """同花顺里的全部板块名（行业 + 概念，来自 data/ths_sectors.js）。"""
+    try:
+        s = open(os.path.join(DATA, "ths_sectors.js"), encoding="utf-8").read()
+        d = json.loads(s.split("=", 1)[1].rstrip().rstrip(";"))
+        return {it["n"] for it in d.get("list") or [] if it.get("n")}
+    except Exception:  # noqa: BLE001
+        return set()
+
+
+def _ths_get(url):
+    req = urllib.request.Request(url, headers={
+        "User-Agent": THS_UA,
+        "Referer": "https://basic.10jqka.com.cn/",
+        "Accept-Language": "zh-CN,zh;q=0.9",
+    })
+    for i in range(3):
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                raw = r.read()
+            return raw.decode("gbk", "ignore")
+        except Exception:  # noqa: BLE001
+            time.sleep(0.3 * (i + 1))
+    return ""
+
+
+def _fetch_concepts(code, today):
+    """抓一只票的同花顺概念列表，返回 [概念名]（失败返回 None）。"""
+    html = _ths_get("https://basic.10jqka.com.cn/%s/concept.html" % code)
+    if not html:
+        return None
+    names = [m[1].strip() for m in CONCEPT_RE.findall(html) if m[1].strip()]
+    return names
+
+
+def load_concept_cache():
+    try:
+        return json.load(io.open(CONCEPT_CACHE, encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
+def concepts_of(codes, today, boards):
+    """code -> 同花顺概念（只保留能在 ths_sectors 里找到的板块名），带磁盘缓存。"""
+    cache = load_concept_cache()
+    codes = [c for c in dict.fromkeys(codes) if c]
+    need = [c for c in codes if (cache.get(c) or {}).get("ts") != today]
+    if need:
+        print("  抓同花顺概念 %d 只…" % len(need))
+
+        def work(c):
+            try:
+                return c, _fetch_concepts(c, today)
+            except Exception:  # noqa: BLE001
+                return c, None
+
+        with ThreadPoolExecutor(max_workers=4) as ex:
+            for c, names in ex.map(work, need):
+                if names is None:
+                    # 失败就沿用旧缓存（有的话），没有就记空，明天再试
+                    old = (cache.get(c) or {}).get("names") or []
+                    cache[c] = {"ts": today, "names": old}
+                else:
+                    cache[c] = {"ts": today, "names": names}
+        try:
+            json.dump(cache, io.open(CONCEPT_CACHE, "w", encoding="utf-8"), ensure_ascii=False)
+        except Exception:  # noqa: BLE001
+            pass
+    out = {}
+    for c in codes:
+        names = (cache.get(c) or {}).get("names") or []
+        out[c] = [n for n in names if n in boards]
+    return out
 
 
 def emo_score(e):
@@ -200,17 +276,29 @@ def main():
         zt.append(y)
     zb_open = [x for x in zb if id(x) not in sealed_ids]
 
-    # ---- 板块梯队 ----
+    # ---- 同花顺概念（所属板块）；涨停池/炸板池/跌停池/昨日涨停 的票都抓 ----
+    boards = ths_board_names()
+    all_codes = [x.get("c") for x in zt] + [x.get("c") for x in zb_open] + \
+                [x.get("c") for x in dt] + [x.get("c") for x in pzt]
+    concepts = concepts_of(all_codes, date, boards)
+
+    def boards_of(c):
+        """这只票的同花顺概念（按名称在 ths_sectors 里的顺序），没有就回退空（后面用东财行业兜底）。"""
+        return concepts.get(c) or []
+
+    # ---- 板块梯队：按同花顺概念统计 ----
     sec = {}
     for it in zt:
-        k = it.get("hybk") or "其他"
-        s = sec.setdefault(k, {"n": 0, "nlb": 0, "max": 0, "codes": []})
-        s["n"] += 1
-        lbc = it.get("lbc") or 1
-        if lbc >= 2:
-            s["nlb"] += 1
-        s["max"] = max(s["max"], lbc)
-        s["codes"].append((it.get("c"), lbc, it.get("fbt") or 0))
+        c = it.get("c")
+        names = boards_of(c) or [it.get("hybk") or "其他"]
+        for k in names:
+            s = sec.setdefault(k, {"n": 0, "nlb": 0, "max": 0, "codes": []})
+            s["n"] += 1
+            lbc = it.get("lbc") or 1
+            if lbc >= 2:
+                s["nlb"] += 1
+            s["max"] = max(s["max"], lbc)
+            s["codes"].append((c, lbc, it.get("fbt") or 0))
     for s in sec.values():
         s["codes"].sort(key=lambda x: (-x[1], x[2]))
         s["rank"] = {c: i + 1 for i, (c, _, _) in enumerate(s["codes"])}
@@ -218,11 +306,28 @@ def main():
     max_lbc = max((it.get("lbc") or 1) for it in zt)
     flows = ths_flows()
 
+    def primary_board(it):
+        """选所属板块：优先「个股所属概念里今日涨停家数最多」的那个，其次资金净额大的。"""
+        names = boards_of(it.get("c"))
+        if not names:
+            k = it.get("hybk") or "其他"
+            return k
+        best = None
+        for k in names:
+            s = sec.get(k)
+            if not s:
+                continue
+            key = (s["n"], (flows.get(k) or {}).get("net") or 0)
+            if best is None or key > best[1]:
+                best = (k, key)
+        return best[0] if best else names[0]
+
     rows = []
     for it in zt:
         c = it.get("c")
-        k = it.get("hybk") or "其他"
-        s = sec[k]
+        k = primary_board(it)
+        s = sec.get(k) or {"n": 1, "nlb": 0, "max": it.get("lbc") or 1,
+                           "rank": {c: 1}}
         lbc = it.get("lbc") or 1
         rank = s["rank"].get(c, 99)
         fund = it.get("fund") or 0
@@ -292,6 +397,7 @@ def main():
         fl_info = flows.get(k) or {}
         rows.append({
             "c": c, "n": it.get("n"), "lbc": lbc, "k": k,
+            "boards": boards_of(c) or [k],
             "fbt": fbt, "lbt": it.get("lbt") or 0, "zbc": zbc,
             "fund": round(fund / 1e8, 2), "fc": round(fc * 100, 2), "fl": round(fl * 100, 2),
             "amt": round(amt / 1e8, 2), "hs": round(hs, 2), "ltsz": round(ltsz / 1e8, 1),
@@ -321,8 +427,9 @@ def main():
         for c in duan_codes:
             q = qs.get(c)
             prev = next((x for x in pzt if x.get("c") == c), {})
+            kk = primary_board(prev) if prev else "其他"
             item = {"c": c, "n": prev.get("n"), "prevLbc": prev.get("lbc") or 1,
-                    "k": prev.get("hybk") or "其他"}
+                    "k": kk}
             if q:
                 hi, lo = q["high"], q["low"]
                 item.update({
@@ -358,10 +465,7 @@ def main():
         "jjl": jjl, "sbJjl": sb_jjl, "yestPremium": yest_premium,
     }
 
-    # ---- 板块情绪（涨停/连板/最高/炸板/跌停 + 昨日连板晋级率 + 昨日涨停今日溢价 + 资金） ----
-    def sec_of(x):
-        return x.get("hybk") or "其他"
-
+    # ---- 板块情绪（同花顺概念口径；涨停/连板/最高/炸板/跌停 + 晋级率 + 昨日涨停今日溢价 + 资金） ----
     smap = {}
 
     def _s(k):
@@ -369,21 +473,29 @@ def main():
                                    "prev": 0, "prem": None, "jjl": None,
                                    "chg": None, "net": None, "amt": None, "r": None})
 
+    def _add(k, field):
+        e = _s(k)
+        e[field] += 1
+        return e
+
     for x in zt:
-        e = _s(sec_of(x))
-        e["zt"] += 1
-        lb = x.get("lbc") or 1
-        if lb >= 2:
-            e["lb"] += 1
-        e["max"] = max(e["max"], lb)
+        lbc = x.get("lbc") or 1
+        for k in (boards_of(x.get("c")) or [x.get("hybk") or "其他"]):
+            e = _add(k, "zt")
+            if lbc >= 2:
+                e["lb"] += 1
+            e["max"] = max(e["max"], lbc)
     for x in zb_open:
-        _s(sec_of(x))["zb"] += 1
+        for k in (boards_of(x.get("c")) or [x.get("hybk") or "其他"]):
+            _add(k, "zb")
     for x in dt:
-        _s(sec_of(x))["dt"] += 1
+        for k in (boards_of(x.get("c")) or [x.get("hybk") or "其他"]):
+            _add(k, "dt")
 
     p_by_sec = {}
     for x in pzt:
-        p_by_sec.setdefault(sec_of(x), []).append((x.get("c"), x.get("lbc") or 1))
+        for k in (boards_of(x.get("c")) or [x.get("hybk") or "其他"]):
+            p_by_sec.setdefault(k, []).append((x.get("c"), x.get("lbc") or 1))
     for k, items in p_by_sec.items():
         e = _s(k)
         e["prev"] = len(items)
@@ -395,19 +507,9 @@ def main():
             got = [c for c in plb if c in today_codes]
             e["jjl"] = round(len(got) / len(plb) * 100, 1)
 
-    def match_ths(k):
-        if k in flows:
-            return flows[k]
-        for tn, tv in flows.items():
-            if tn == "__mkt__":
-                continue
-            if tn.startswith(k) or k.startswith(tn):
-                return tv
-        return None
-
     mkt = (flows.get("__mkt__") or {}).get("mkt")
     for k, e in smap.items():
-        t = match_ths(k)
+        t = flows.get(k)
         if t:
             e["net"] = t.get("net")
             e["amt"] = t.get("amt")
@@ -448,7 +550,10 @@ def main():
 
     zb_rows = []
     for it in zb_open:
-        zb_rows.append({"c": it.get("c"), "n": it.get("n"), "k": it.get("hybk") or "其他",
+        c = it.get("c")
+        kk = primary_board(it) if boards_of(c) else (it.get("hybk") or "其他")
+        zb_rows.append({"c": c, "n": it.get("n"), "k": kk,
+                        "boards": boards_of(c) or [kk],
                         "pct": round(it.get("zdp") or 0, 2), "zbc": it.get("zbc") or 0,
                         "fbt": it.get("fbt") or 0, "amt": round((it.get("amount") or 0) / 1e8, 2),
                         "hs": round(it.get("hs") or 0, 2),
@@ -457,7 +562,7 @@ def main():
 
     payload = {
         "meta": {"date": date, "generatedAt": time.strftime("%Y-%m-%d %H:%M:%S"),
-                 "source": "东财涨停板行情（push2ex）", "prevDate": pdate},
+                 "source": "东财涨停板行情（push2ex）+ 同花顺概念分类", "prevDate": pdate},
         "emotion": emo,
         "sectors": secs[:20],
         "zt": rows,
