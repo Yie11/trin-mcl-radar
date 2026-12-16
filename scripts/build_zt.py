@@ -72,6 +72,16 @@ def prev_trading(date, days=None):
     cand = [x for x in (days if days is not None else trading_days()) if x < ds]
     if cand:
         d = cand[-1].replace("-", "")
+        # 先读本地留底的涨停池：push2ex 的涨停池不含「炸板后回封」的票（如 603370），
+        # 自己存的 data/zt/<date>.json 已经补过，更完整。
+        fp = os.path.join(ZT_DIR, d + ".json")
+        try:
+            j = json.load(io.open(fp, encoding="utf-8"))
+            zz = j.get("zt") or []
+            if zz:
+                return d, zz
+        except Exception:  # noqa: BLE001
+            pass
         for _ in range(3):
             r = fetch_pool("zt", d)
             if r and r["pool"]:
