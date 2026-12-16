@@ -2835,6 +2835,24 @@
     }).join("");
   }
 
+  var LHB_MAP = null;
+
+  function lhbOf(c) {
+    if (!window.LHB || !window.LHB.list) return null;
+    if (!LHB_MAP) {
+      LHB_MAP = {};
+      window.LHB.list.forEach(function (x) { LHB_MAP[x.c] = x; });
+    }
+    return LHB_MAP[c] || null;
+  }
+
+  function lhbBadge(c) {
+    var l = lhbOf(c);
+    if (!l || l.net == null) return "";
+    return '<span class="lt-lhb ' + (l.net >= 0 ? "up" : "dn") + '">龙虎榜 ' +
+      (l.net > 0 ? "+" : "") + l.net.toFixed(2) + " 亿</span>";
+  }
+
   function ltRow(it) {
     var sub = it.k + " · 涨停 " + it.secN + " 家 / 最高 " + it.secMax + " 板 · 板块内第 " + it.rank + " 身位" +
       "（同花顺概念）";
@@ -2845,6 +2863,7 @@
     return '<div class="lt-row">' +
       '<div class="lt-r1"><b class="lt-name">' + esc(it.n) + '</b><span class="lt-code">' + it.c + "</span>" +
       '<span class="lt-lb">' + (it.lbc >= 2 ? it.lbc + " 板" : "首板") + "</span>" +
+      lhbBadge(it.c) +
       '<span class="lt-score">' + it.score + " 分</span></div>" +
       '<div class="lt-r2">' + esc(sub) + "</div>" + allB +
       '<div class="lt-r3">' + ltTags(it.tags) + "</div>" +
@@ -2912,7 +2931,8 @@
         '<span class="lt-score ' + (x.pct > 0 ? "up" : (x.pct < 0 ? "dn" : "")) + '">' +
         (x.pct > 0 ? "+" : "") + x.pct + "%</span></div>" +
         '<div class="lt-r2">' + esc(x.k) + " · 收盘位置 " + x.closePos + "% · 成交 " + x.amt + " 亿 · 换手 " + x.hs + "%" +
-        (x.res ? " · " + x.res : "") + "</div></div>";
+        (x.res ? " · " + x.res : "") +
+        (lhbOf(x.c) ? " · 龙虎榜净买 " + lhbOf(x.c).net.toFixed(2) + " 亿" : "") + "</div></div>";
     }).join("") : '<div class="lt-empty">今日没有昨日连板断板的票</div>';
 
     var zbs = (Z.zb || []).slice(0, 12);
@@ -2923,6 +2943,51 @@
         '<span class="lt-score ' + (x.pct > 0 ? "up" : "dn") + '">' + (x.pct > 0 ? "+" : "") + x.pct + "%</span></div>" +
         '<div class="lt-r2">' + esc(x.k) + " · 首封 " + ltClock(x.fbt) + " · 成交 " + x.amt + " 亿 · 换手 " + x.hs + "%</div></div>";
     }).join("") : '<div class="lt-empty">今日没有炸板股票</div>';
+  }
+
+  function lhbShort(r) {
+    var t = String(r || "");
+    if (t.indexOf("涨幅偏离值累计达到20%") >= 0) return "三日涨幅偏离 20%";
+    if (t.indexOf("跌幅偏离值累计达到20%") >= 0) return "三日跌幅偏离 20%";
+    if (t.indexOf("收盘价格涨幅偏离值达到7%") >= 0 || t.indexOf("日涨幅偏离值达到7%") >= 0) return "涨幅偏离 7%";
+    if (t.indexOf("跌幅偏离值达到7%") >= 0 || t.indexOf("收盘价格跌幅偏离值达到7%") >= 0) return "跌幅偏离 7%";
+    if (t.indexOf("换手率") >= 0) return t.replace(/.*换手率达到(\d+)%.*/, "高换手 $1%");
+    if (t.indexOf("振幅") >= 0) return t.replace(/.*振幅达到(\d+)%.*/, "振幅 $1%");
+    if (t.indexOf("涨幅达到15%") >= 0) return "20cm 涨幅 15%";
+    if (t.indexOf("跌幅达到15%") >= 0) return "20cm 跌幅 15%";
+    if (t.indexOf("无价格涨跌幅限制") >= 0) return "无涨跌幅限制";
+    return t.length > 22 ? t.slice(0, 22) + "…" : t;
+  }
+
+  function lhbRow(x) {
+    return '<div class="lt-row">' +
+      '<div class="lt-r1"><b class="lt-name">' + esc(x.n) + '</b><span class="lt-code">' + x.c + "</span>" +
+      '<span class="lt-score ' + (x.net >= 0 ? "up" : "dn") + '">' +
+      (x.net > 0 ? "+" : "") + x.net.toFixed(2) + " 亿</span></div>" +
+      '<div class="lt-r2">涨跌 ' + (x.pct > 0 ? "+" : "") + x.pct + "% · 买入 " + x.buy.toFixed(2) +
+      " 亿 · 卖出 " + x.sell.toFixed(2) + " 亿 · 占总成交 " + x.ratio + "%" +
+      (x.explain ? " · " + esc(x.explain) : "") + "</div>" +
+      '<div class="lt-r4">上榜原因：' + esc(lhbShort((x.reasons || [])[0])) +
+      ((x.reasons || []).length > 1 ? "（共 " + x.reasons.length + " 条）" : "") + "</div></div>";
+  }
+
+  function renderLhb() {
+    var head = $("lt-lhb-head");
+    if (!head) return;
+    var L = window.LHB;
+    var box = head.parentNode;
+    if (!L || !L.list || !L.list.length) {
+      head.textContent = "暂无龙虎榜数据";
+      $("lt-lhb-top").innerHTML = "";
+      $("lt-lhb-bot").innerHTML = "";
+      return;
+    }
+    var lst = L.list.slice();
+    var top = lst.slice(0, 10);
+    var bot = lst.slice(-10).reverse();
+    head.textContent = L.meta.date + " · " + L.meta.count + " 只上榜 · 来源：" + L.meta.source;
+    $("lt-lhb-top").innerHTML = top.map(lhbRow).join("");
+    $("lt-lhb-bot").innerHTML = bot.map(lhbRow).join("");
   }
 
   function boot() {
@@ -2946,6 +3011,7 @@
     setTimeout(initSplit, 1400);
     setTimeout(initMidday, 1500);
     renderLongtou();
+    renderLhb();
     loadScript("data/trin_vol.js?t=" + Math.floor(Date.now() / 60000), function () {
       TV = window.TRIN_VOL || null;
       if (!TV) return;

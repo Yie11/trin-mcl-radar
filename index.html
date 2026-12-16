@@ -114,6 +114,14 @@
         <div class="chart-title">今日炸板 <em>盘中封过又开，炸板次数多的要小心</em></div>
         <div id="lt-zb" class="lt-list"></div>
       </div>
+      <div class="card">
+        <div class="chart-title">今日龙虎榜 <em>净买入前 10 / 净卖出前 10（亿元）</em></div>
+        <div class="lt-lhb-h" id="lt-lhb-head">--</div>
+        <div class="lt-lhb-sub">净买入前 10</div>
+        <div id="lt-lhb-top" class="lt-list"></div>
+        <div class="lt-lhb-sub">净卖出前 10</div>
+        <div id="lt-lhb-bot" class="lt-list"></div>
+      </div>
     </section>
 
     <!-- 图表区 -->
@@ -403,7 +411,7 @@
 // 数据与代码都带时间戳加载：每次打开抓最新的，绕开手机浏览器强缓存
 (function () {
   var v = "?v=" + Math.floor(Date.now() / 60000);
-  var files = ["data/history.js", "data/turnover.js", "data/zt.js", "static/app.js"];
+  var files = ["data/history.js", "data/turnover.js", "data/zt.js", "data/lhb.js", "static/app.js"];
   (function next(i) {
     if (i >= files.length) return;
     var s = document.createElement("script");
