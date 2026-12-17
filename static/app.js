@@ -3030,7 +3030,7 @@
     var a = anpanOf(c);
     if (!a || a.v == null) return "";
     var up = a.st === "金叉" || a.st === "多头";
-    return '<span class="lt-lhb lt-anpan ' + (up ? "up" : "dn") + '" title="暗盘资金(亿) ' +
+    return '<span class="lt-lhb lt-anpan ' + (up ? "up" : "dn") + '" title="暗盘资金公式值(亿，非净流入) ' +
       a.v.toFixed(2) + " · M5 " + a.m5.toFixed(2) + " · M10 " + a.m10.toFixed(2) +
       (a.x ? " · 最近交叉 " + a.x : "") + '">暗盘 ' + a.v.toFixed(2) +
       " · " + a.st + "</span>";
