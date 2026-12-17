@@ -2859,11 +2859,12 @@
     var allB = (it.boards || []).length > 1
       ? "<div class=\"lt-r2\">同花顺概念：" + esc((it.boards || []).join(" / ")) + "</div>" : "";
     var meta = "首封 " + ltClock(it.fbt) + " · 炸板 " + it.zbc + " 次 · 封单 " + it.fund.toFixed(2) + " 亿 · 封成比 " +
-      it.fc + "% · 封流比 " + it.fl + "% · 成交 " + it.amt.toFixed(1) + " 亿 · 换手 " + it.hs + "% · 流通 " + it.ltsz + " 亿";
+      it.fc + "% · 封流比 " + it.fl + "% · 成交 " + it.amt.toFixed(1) + " 亿 · 换手 " + it.hs + "% · 流通 " + it.ltsz + " 亿" +
+      dzjyMeta(it.c);
     return '<div class="lt-row">' +
       '<div class="lt-r1"><b class="lt-name">' + esc(it.n) + '</b><span class="lt-code">' + it.c + "</span>" +
       '<span class="lt-lb">' + (it.lbc >= 2 ? it.lbc + " 板" : "首板") + "</span>" +
-      lhbBadge(it.c) +
+      lhbBadge(it.c) + dzjyBadge(it.c) +
       '<span class="lt-score">' + it.score + " 分</span></div>" +
       '<div class="lt-r2">' + esc(sub) + "</div>" + allB +
       '<div class="lt-r3">' + ltTags(it.tags) + "</div>" +
@@ -2928,11 +2929,11 @@
       return '<div class="lt-row">' +
         '<div class="lt-r1"><b class="lt-name">' + esc(x.n) + '</b><span class="lt-code">' + x.c + "</span>" +
         '<span class="lt-lb">昨日 ' + x.prevLbc + " 板</span>" +
-        lhbBadge(x.c) +
+        lhbBadge(x.c) + dzjyBadge(x.c) +
         '<span class="lt-score ' + (x.pct > 0 ? "up" : (x.pct < 0 ? "dn" : "")) + '">' +
         (x.pct > 0 ? "+" : "") + x.pct + "%</span></div>" +
         '<div class="lt-r2">' + esc(x.k) + " · 收盘位置 " + x.closePos + "% · 成交 " + x.amt + " 亿 · 换手 " + x.hs + "%" +
-        (x.res ? " · " + x.res : "") +
+        (x.res ? " · " + x.res : "") + dzjyMeta(x.c) +
 "</div></div>";
     }).join("") : '<div class="lt-empty">今日没有昨日连板断板的票</div>';
 
@@ -2941,8 +2942,10 @@
       return '<div class="lt-row">' +
         '<div class="lt-r1"><b class="lt-name">' + esc(x.n) + '</b><span class="lt-code">' + x.c + "</span>" +
         '<span class="lt-lb">' + (x.lbc >= 2 ? x.lbc + " 天" : "") + " 炸 " + x.zbc + " 次</span>" +
+        dzjyBadge(x.c) +
         '<span class="lt-score ' + (x.pct > 0 ? "up" : "dn") + '">' + (x.pct > 0 ? "+" : "") + x.pct + "%</span></div>" +
-        '<div class="lt-r2">' + esc(x.k) + " · 首封 " + ltClock(x.fbt) + " · 成交 " + x.amt + " 亿 · 换手 " + x.hs + "%</div></div>";
+        '<div class="lt-r2">' + esc(x.k) + " · 首封 " + ltClock(x.fbt) + " · 成交 " + x.amt + " 亿 · 换手 " + x.hs + "%" +
+        dzjyMeta(x.c) + "</div></div>";
     }).join("") : '<div class="lt-empty">今日没有炸板股票</div>';
   }
 
@@ -2991,6 +2994,84 @@
     $("lt-lhb-bot").innerHTML = bot.map(lhbRow).join("");
   }
 
+
+  var DZ_MAP = null;
+
+  function dzjyOf(c) {
+    if (!window.DZJY || !window.DZJY.list) return null;
+    if (!DZ_MAP) {
+      DZ_MAP = {};
+      window.DZJY.list.forEach(function (x) { DZ_MAP[x.c] = x; });
+    }
+    return DZ_MAP[c] || null;
+  }
+
+  function dzjyBadge(c) {
+    var d = dzjyOf(c);
+    if (!d) return "";
+    var cls = d.netOrg > 0.0005 ? "up" : (d.netOrg < -0.0005 ? "dn" : "");
+    return '<span class="lt-lhb lt-dzjy ' + cls + '">大宗 ' + d.amt.toFixed(2) + " 亿</span>";
+  }
+
+  function dzjyMeta(c) {
+    var d = dzjyOf(c);
+    if (!d) return "";
+    var t = " · 大宗折价 " + (d.prem > 0 ? "+" : "") + d.prem.toFixed(1) + "%";
+    if (Math.abs(d.netOrg) >= 0.0005) {
+      t += " · 机构" + (d.netOrg > 0 ? "净买 " : "净卖 ") + Math.abs(d.netOrg).toFixed(2) + " 亿";
+    } else if (d.deals) {
+      t += " · " + d.deals + " 笔（无机构专用席位）";
+    }
+    return t;
+  }
+
+  function dzjyRow(x) {
+    var cls = x.netOrg > 0.0005 ? "up" : (x.netOrg < -0.0005 ? "dn" : "");
+    var deals = (x.dl || []).map(function (d) {
+      return '<div class="dz-d"><b>' + d.p + '</b> <span class="' + (d.pr > 0 ? "up" : (d.pr < 0 ? "dn" : "")) + '">' +
+        (d.pr > 0 ? "+" : "") + d.pr + "%</span> · " + d.v + " 万股 · " + d.a.toFixed(2) + " 亿" +
+        '<br><span class="dz-seat">买：' + esc(d.b) + "</span>" +
+        '<br><span class="dz-seat">卖：' + esc(d.s) + "</span></div>";
+    }).join("");
+    return '<div class="lt-row dz-row">' +
+      '<div class="lt-r1"><b class="lt-name">' + esc(x.n) + '</b><span class="lt-code">' + x.c + "</span>" +
+      '<span class="lt-lb">' + (x.pct == null ? "" : (x.pct > 0 ? "+" : "") + x.pct.toFixed(2) + "%") + "</span>" +
+      '<span class="lt-score ' + cls + '">机构 ' + (x.netOrg > 0 ? "+" : "") + x.netOrg.toFixed(2) + " 亿</span></div>" +
+      '<div class="lt-r2">成交 ' + x.amt.toFixed(2) + " 亿 · " + x.deals + " 笔 · 折价 " +
+      (x.prem > 0 ? "+" : "") + x.prem.toFixed(1) + "% · 收盘 " + (x.close == null ? "-" : x.close) +
+      " · 占流通 " + (x.hs == null ? "-" : x.hs.toFixed(2)) + "% · 机构买 " + x.buyOrg.toFixed(2) +
+      " / 卖 " + x.sellOrg.toFixed(2) + "</div>" +
+      '<div class="dz-more">' + (x.dl || []).length + " 笔明细 · 点击展开 ▾</div>" +
+      '<div class="dz-detail">' + deals + "</div></div>";
+  }
+
+  function renderDzjy() {
+    var head = $("lt-dz-head");
+    if (!head) return;
+    var D = window.DZJY;
+    var top = $("lt-dz-top"), bot = $("lt-dz-bot"), oth = $("lt-dz-oth");
+    if (!D || !D.list || !D.list.length) {
+      head.textContent = "暂无大宗交易数据（盘后 17 点前后发布）";
+      top.innerHTML = ""; bot.innerHTML = ""; oth.innerHTML = "";
+      return;
+    }
+    var lst = D.list.slice();
+    var up = lst.filter(function (x) { return x.netOrg > 0.0005; }).slice(0, 10);
+    var dn = lst.filter(function (x) { return x.netOrg < -0.0005; })
+      .sort(function (a, b) { return a.netOrg - b.netOrg; }).slice(0, 10);
+    var none = lst.filter(function (x) { return Math.abs(x.netOrg) < 0.0005; })
+      .sort(function (a, b) { return b.amt - a.amt; }).slice(0, 10);
+    head.textContent = D.meta.date + " · " + D.meta.count + " 只股票 · " + D.meta.deals + " 笔 · 合计 " +
+      D.meta.amt + " 亿 · 来源：" + D.meta.source;
+    top.innerHTML = up.map(dzjyRow).join("") || '<div class="lt-empty">今天没有机构净买入</div>';
+    bot.innerHTML = dn.map(dzjyRow).join("") || '<div class="lt-empty">今天没有机构净卖出</div>';
+    oth.innerHTML = none.map(dzjyRow).join("") || '<div class="lt-empty">今天没有机构未参与的</div>';
+    var box = head.parentNode;
+    Array.prototype.forEach.call(box.querySelectorAll(".dz-row"), function (row) {
+      row.addEventListener("click", function () { row.classList.toggle("open"); });
+    });
+  }
+
   function boot() {
     if (!DATA || !DATA.days || !DATA.days.length) {
       $("subline").textContent = "暂无数据，请先运行 python scripts/build_history.py";
@@ -3013,6 +3094,7 @@
     setTimeout(initMidday, 1500);
     renderLongtou();
     renderLhb();
+    renderDzjy();
     loadScript("data/trin_vol.js?t=" + Math.floor(Date.now() / 60000), function () {
       TV = window.TRIN_VOL || null;
       if (!TV) return;

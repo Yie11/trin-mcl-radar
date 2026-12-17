@@ -162,6 +162,7 @@ def main():
     run("板块新浪兜底", ["scripts/sina_sectors.py"], 120)
     run("ETF 份额", ["scripts/build_share.py"], 300)
     run("龙虎榜", ["scripts/build_lhb.py"], 300)
+    run("大宗交易", ["scripts/build_dzjy.py"], 300)
 
     if not args.no_git:
         commit_if_changed()

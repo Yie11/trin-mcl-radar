@@ -122,6 +122,16 @@
         <div class="lt-lhb-sub">净卖出前 10</div>
         <div id="lt-lhb-bot" class="lt-list"></div>
       </div>
+      <div class="card">
+        <div class="chart-title">今日大宗交易 <em>机构净买/净卖前 10 · 点一行看每笔买卖席位（亿元）</em></div>
+        <div class="lt-lhb-h" id="lt-dz-head">--</div>
+        <div class="lt-lhb-sub">机构净买前 10</div>
+        <div id="lt-dz-top" class="lt-list"></div>
+        <div class="lt-lhb-sub">机构净卖前 10</div>
+        <div id="lt-dz-bot" class="lt-list"></div>
+        <div class="lt-lhb-sub">机构未参与（按成交额前 10）</div>
+        <div id="lt-dz-oth" class="lt-list"></div>
+      </div>
     </section>
 
     <!-- 图表区 -->
@@ -411,7 +421,7 @@
 // 数据与代码都带时间戳加载：每次打开抓最新的，绕开手机浏览器强缓存
 (function () {
   var v = "?v=" + Math.floor(Date.now() / 60000);
-  var files = ["data/history.js", "data/turnover.js", "data/zt.js", "data/lhb.js", "static/app.js"];
+  var files = ["data/history.js", "data/turnover.js", "data/zt.js", "data/lhb.js", "data/dzjy.js", "static/app.js"];
   (function next(i) {
     if (i >= files.length) return;
     var s = document.createElement("script");
