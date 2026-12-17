@@ -2854,7 +2854,7 @@
   }
 
   function ltBadges(c) {
-    var t = lhbBadge(c) + dzjyBadge(c) + anpanBadge(c);
+    var t = lhbBadge(c) + dzjyBadge(c) + anpanBadge(c) + chipsBadge(c);
     return t ? '<div class="lt-badges">' + t + "</div>" : "";
   }
 
@@ -3034,6 +3034,26 @@
       a.v.toFixed(2) + " · M5 " + a.m5.toFixed(2) + " · M10 " + a.m10.toFixed(2) +
       (a.x ? " · 最近交叉 " + a.x : "") + '">暗盘 ' + a.v.toFixed(2) +
       " · " + a.st + "</span>";
+  }
+
+  var CHIPS_MAP = null;
+
+  function chipsOf(c) {
+    if (!window.CHIPS || !window.CHIPS.map) return null;
+    if (!CHIPS_MAP) CHIPS_MAP = window.CHIPS.map;
+    return CHIPS_MAP[c] || null;
+  }
+
+  // 筹码分布（估算）：获利盘占比 + 平均成本，鼠标悬停看套牢盘/90%成本区间/筹码峰
+  function chipsBadge(c) {
+    var k = chipsOf(c);
+    if (!k || k.profit == null) return "";
+    var pct = Math.round(k.profit * 1000) / 10;
+    var cls = k.profit >= 0.8 ? "up" : (k.profit <= 0.3 ? "dn" : "");
+    return '<span class="lt-lhb lt-chips ' + cls + '" title="获利盘 ' + pct + '% · 套牢盘 ' +
+      (100 - pct).toFixed(1) + '% · 平均成本 ' + k.avg.toFixed(2) + ' · 90%成本区间 ' +
+      k.p5.toFixed(2) + "~" + k.p95.toFixed(2) + ' · 筹码峰 ' + k.peak.toFixed(2) +
+      '（估算，' + k.days + '日窗口）">筹码 获利' + pct + "% · 成本" + k.avg.toFixed(2) + "</span>";
   }
 
   function dzjyMeta(c) {

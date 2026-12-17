@@ -753,3 +753,7 @@ td.dn { color: #35d07f; }
 
 .lt-badges { margin: 4px 0 2px; display: flex; flex-wrap: wrap; gap: 4px; }
 .lt-name { white-space: nowrap; }
+
+.lt-chips { background: rgba(255,255,255,.08); color: #c8d2dc; }
+.lt-chips.up { background: rgba(255,107,107,.16); color: #ff8b96; }
+.lt-chips.dn { background: rgba(47,179,123,.16); color: #57d3a1; }

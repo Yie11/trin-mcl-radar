@@ -49,7 +49,7 @@ def _prefix(code):
     return "bj"
 
 
-def kline(code, n=200):
+def kline(code, n=640):
     sec = _prefix(code) + str(code)
     url = ("https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get"
            "?param=%s,day,,,%d,qfq" % (sec, n))
@@ -127,6 +127,99 @@ def calc(rows):
                 st=st, x=xd, date=a10[-1][0])
 
 
+def chips(rows, bins=400):
+    """筹码分布（同花顺/通达信式近似）：每日按换手率衰减，新成交按当日价格区间做三角分布。
+
+    返回 {profit, avg, p5, p95, peak, close, days}，profit 为 0~1 的获利盘占比。
+    纯估算模型：没有真实持仓成本数据，只用前复权日线的换手率与价格区间。
+    """
+    data = []
+    for x in rows:
+        try:
+            o, c, h, l = float(x[1]), float(x[2]), float(x[3]), float(x[4])
+            v = float(x[5]) if len(x) > 5 and x[5] not in ("", None) else 0.0
+            turn = float(x[7]) if len(x) > 7 and x[7] not in ("", None) else 0.0
+            amt = float(x[8]) if len(x) > 8 and x[8] not in ("", None) else 0.0
+        except (TypeError, ValueError, IndexError):
+            continue
+        if h < l or c <= 0:
+            continue
+        data.append((c, h, l, v, turn, amt))
+    if len(data) < 5:
+        return None
+    lo = min(d[2] for d in data)
+    hi = max(d[1] for d in data)
+    if hi <= lo:
+        hi = lo * 1.02
+    step = (hi - lo) / bins
+    chip = [0.0] * bins
+    started = False
+    for (c, h, l, v, turn, amt) in data:
+        r = min(1.0, max(0.0, turn / 100.0))
+        if r <= 0:
+            continue
+        if v > 0 and amt > 0:
+            mid = amt * 10000.0 / (v * 100.0)
+        else:
+            mid = (h + l + c) / 3.0
+        idx = []
+        wts = []
+        if h <= l:
+            idx = [min(bins - 1, max(0, int((mid - lo) / step)))]
+            wts = [1.0]
+        else:
+            a = max(0, int((l - lo) / step) - 1)
+            b = min(bins - 1, int((h - lo) / step) + 1)
+            span = max((h - l) / 2.0, step)
+            for i in range(a, b + 1):
+                p = lo + (i + 0.5) * step
+                w = 1.0 - abs(p - mid) / span
+                if w > 0:
+                    idx.append(i)
+                    wts.append(w)
+        ws = sum(wts)
+        if ws <= 0:
+            continue
+        if not started:
+            for i, w in zip(idx, wts):
+                chip[i] = w / ws
+            started = True
+        else:
+            for i in range(bins):
+                chip[i] *= (1.0 - r)
+            for i, w in zip(idx, wts):
+                chip[i] += w / ws * r
+    if not started:
+        return None
+    tot = sum(chip)
+    if tot <= 0:
+        return None
+    close = data[-1][0]
+    profit = 0.0
+    avg = 0.0
+    cum = 0.0
+    p5 = p95 = None
+    peak_i = 0
+    peak_v = -1.0
+    for i in range(bins):
+        p = lo + (i + 0.5) * step
+        w = chip[i] / tot
+        if p < close:
+            profit += w
+        avg += w * p
+        cum += w
+        if p5 is None and cum >= 0.05:
+            p5 = p
+        if p95 is None and cum >= 0.95:
+            p95 = p
+        if w > peak_v:
+            peak_v = w
+            peak_i = i
+    return dict(close=round(close, 3), profit=round(profit, 4),
+                avg=round(avg, 3), p5=round(p5, 3), p95=round(p95, 3),
+                peak=round(lo + (peak_i + 0.5) * step, 3), days=len(data))
+
+
 def main():
     if not os.path.exists(ZT_JS):
         print("没有 data/zt.js，先跑 build_zt.py")
@@ -140,21 +233,24 @@ def main():
     codes = sorted(codes)
     print("暗盘资金：%d 只（涨停/断板/炸板）" % len(codes), flush=True)
     res = {}
+    chs = {}
 
     def one(c):
         rows = kline(c)
         if not rows:
-            return c, None
+            return c, None, None
         try:
-            return c, calc(rows)
-        except Exception as e:
-            return c, None
+            return c, calc(rows), chips(rows)
+        except Exception:
+            return c, None, None
 
     with ThreadPoolExecutor(max_workers=4) as ex:
-        for code, r in ex.map(one, codes):
+        for code, r, h in ex.map(one, codes):
             if r:
                 res[code] = r
-    print("  取到 %d 只" % len(res), flush=True)
+            if h:
+                chs[code] = h
+    print("  暗盘 %d 只，筹码 %d 只" % (len(res), len(chs)), flush=True)
     date = (z.get("meta") or {}).get("date") or ""
     payload = dict(
         meta=dict(date=date, generatedAt=time.strftime("%Y-%m-%d %H:%M:%S"),
@@ -166,7 +262,20 @@ def main():
         f.write("window.ANPAN=" + json.dumps(payload, ensure_ascii=False, separators=(",", ":")) + ";\n")
     with io.open(os.path.join(HIST, (date or "latest") + ".json"), "w", encoding="utf-8") as f:
         json.dump(payload, f, ensure_ascii=False)
-    print("saved", OUT, "|", len(res), "只")
+
+    # 筹码分布（640 日窗口）：估算模型，非真实持仓成本
+    cpayload = dict(
+        meta=dict(date=date, generatedAt=time.strftime("%Y-%m-%d %H:%M:%S"),
+                  source="腾讯日线（前复权 OHLC + 换手率）",
+                  note="筹码分布为估算：每日按换手率衰减、新成交按当日价格区间三角分布；profit=获利盘占比(0~1)，avg=平均成本，p5/p95=90%成本区间，peak=筹码峰。未用任何真实持仓数据。"),
+        map=chs)
+    cdir = os.path.join(DATA, "chips")
+    os.makedirs(cdir, exist_ok=True)
+    with io.open(os.path.join(DATA, "chips.js"), "w", encoding="utf-8") as f:
+        f.write("window.CHIPS=" + json.dumps(cpayload, ensure_ascii=False, separators=(",", ":")) + ";\n")
+    with io.open(os.path.join(cdir, (date or "latest") + ".json"), "w", encoding="utf-8") as f:
+        json.dump(cpayload, f, ensure_ascii=False)
+    print("saved", OUT, "|", len(res), "只；data/chips.js |", len(chs), "只")
     return 0
 
 
