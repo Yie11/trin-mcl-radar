@@ -163,6 +163,7 @@ def main():
     run("ETF 份额", ["scripts/build_share.py"], 300)
     run("龙虎榜", ["scripts/build_lhb.py"], 300)
     run("大宗交易", ["scripts/build_dzjy.py"], 300)
+    run("暗盘资金", ["scripts/build_anpan.py"], 300)
 
     if not args.no_git:
         commit_if_changed()

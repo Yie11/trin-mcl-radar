@@ -2853,6 +2853,11 @@
       (l.net > 0 ? "+" : "") + l.net.toFixed(2) + " 亿</span>";
   }
 
+  function ltBadges(c) {
+    var t = lhbBadge(c) + dzjyBadge(c) + anpanBadge(c);
+    return t ? '<div class="lt-badges">' + t + "</div>" : "";
+  }
+
   function ltRow(it) {
     var sub = it.k + " · 涨停 " + it.secN + " 家 / 最高 " + it.secMax + " 板 · 板块内第 " + it.rank + " 身位" +
       "（同花顺概念）";
@@ -2864,10 +2869,10 @@
     return '<div class="lt-row">' +
       '<div class="lt-r1"><b class="lt-name">' + esc(it.n) + '</b><span class="lt-code">' + it.c + "</span>" +
       '<span class="lt-lb">' + (it.lbc >= 2 ? it.lbc + " 板" : "首板") + "</span>" +
-      lhbBadge(it.c) + dzjyBadge(it.c) +
+      
       '<span class="lt-score">' + it.score + " 分</span></div>" +
       '<div class="lt-r2">' + esc(sub) + "</div>" + allB +
-      '<div class="lt-r3">' + ltTags(it.tags) + "</div>" +
+      '<div class="lt-r3">' + ltTags(it.tags) + "</div>" + ltBadges(it.c) +
       '<div class="lt-r4">' + esc(meta) + "</div>" +
       "</div>";
   }
@@ -2929,12 +2934,12 @@
       return '<div class="lt-row">' +
         '<div class="lt-r1"><b class="lt-name">' + esc(x.n) + '</b><span class="lt-code">' + x.c + "</span>" +
         '<span class="lt-lb">昨日 ' + x.prevLbc + " 板</span>" +
-        lhbBadge(x.c) + dzjyBadge(x.c) +
+        
         '<span class="lt-score ' + (x.pct > 0 ? "up" : (x.pct < 0 ? "dn" : "")) + '">' +
         (x.pct > 0 ? "+" : "") + x.pct + "%</span></div>" +
         '<div class="lt-r2">' + esc(x.k) + " · 收盘位置 " + x.closePos + "% · 成交 " + x.amt + " 亿 · 换手 " + x.hs + "%" +
         (x.res ? " · " + x.res : "") + dzjyMeta(x.c) +
-"</div></div>";
+"</div>" + ltBadges(x.c) + "</div>";
     }).join("") : '<div class="lt-empty">今日没有昨日连板断板的票</div>';
 
     var zbs = (Z.zb || []).slice(0, 12);
@@ -2942,10 +2947,9 @@
       return '<div class="lt-row">' +
         '<div class="lt-r1"><b class="lt-name">' + esc(x.n) + '</b><span class="lt-code">' + x.c + "</span>" +
         '<span class="lt-lb">' + (x.lbc >= 2 ? x.lbc + " 天" : "") + " 炸 " + x.zbc + " 次</span>" +
-        dzjyBadge(x.c) +
-        '<span class="lt-score ' + (x.pct > 0 ? "up" : "dn") + '">' + (x.pct > 0 ? "+" : "") + x.pct + "%</span></div>" +
+                '<span class="lt-score ' + (x.pct > 0 ? "up" : "dn") + '">' + (x.pct > 0 ? "+" : "") + x.pct + "%</span></div>" +
         '<div class="lt-r2">' + esc(x.k) + " · 首封 " + ltClock(x.fbt) + " · 成交 " + x.amt + " 亿 · 换手 " + x.hs + "%" +
-        dzjyMeta(x.c) + "</div></div>";
+        dzjyMeta(x.c) + "</div>" + ltBadges(x.c) + "</div>";
     }).join("") : '<div class="lt-empty">今日没有炸板股票</div>';
   }
 
@@ -3011,6 +3015,25 @@
     if (!d) return "";
     var cls = d.netOrg > 0.0005 ? "up" : (d.netOrg < -0.0005 ? "dn" : "");
     return '<span class="lt-lhb lt-dzjy ' + cls + '">大宗 ' + d.amt.toFixed(2) + " 亿</span>";
+  }
+
+  var ANPAN_MAP = null;
+
+  function anpanOf(c) {
+    if (!window.ANPAN || !window.ANPAN.map) return null;
+    if (!ANPAN_MAP) ANPAN_MAP = window.ANPAN.map;
+    return ANPAN_MAP[c] || null;
+  }
+
+  // 通达信「暗盘资金」公式的日线复刻：A10=近3日形态加权成交额(亿)，M5/M10 为 EMA5/EMA20
+  function anpanBadge(c) {
+    var a = anpanOf(c);
+    if (!a || a.v == null) return "";
+    var up = a.st === "金叉" || a.st === "多头";
+    return '<span class="lt-lhb lt-anpan ' + (up ? "up" : "dn") + '" title="暗盘资金(亿) ' +
+      a.v.toFixed(2) + " · M5 " + a.m5.toFixed(2) + " · M10 " + a.m10.toFixed(2) +
+      (a.x ? " · 最近交叉 " + a.x : "") + '">暗盘 ' + a.v.toFixed(2) +
+      " · " + a.st + "</span>";
   }
 
   function dzjyMeta(c) {

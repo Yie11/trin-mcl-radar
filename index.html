@@ -421,7 +421,7 @@
 // 数据与代码都带时间戳加载：每次打开抓最新的，绕开手机浏览器强缓存
 (function () {
   var v = "?v=" + Math.floor(Date.now() / 60000);
-  var files = ["data/history.js", "data/turnover.js", "data/zt.js", "data/lhb.js", "data/dzjy.js", "static/app.js"];
+  var files = ["data/history.js", "data/turnover.js", "data/zt.js", "data/lhb.js", "data/dzjy.js", "data/anpan.js", "static/app.js"];
   (function next(i) {
     if (i >= files.length) return;
     var s = document.createElement("script");
