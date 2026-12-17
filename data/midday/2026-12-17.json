@@ -156,6 +156,54 @@
      "amt": 62.6
     }
    }
+  },
+  {
+   "t": "11:32",
+   "amt": 8953.6,
+   "up": null,
+   "down": null,
+   "flat": null,
+   "trin": null,
+   "trinv": null,
+   "limUp": null,
+   "limDown": null,
+   "flow": null,
+   "idx": {
+    "上证": {
+     "pct": -0.12,
+     "amt": 4077.0
+    },
+    "深成": {
+     "pct": 0.16,
+     "amt": 4876.6
+    }
+   },
+   "src": "腾讯分时",
+   "vol": null
+  },
+  {
+   "t": "13:00",
+   "amt": 8953.6,
+   "up": null,
+   "down": null,
+   "flat": null,
+   "trin": null,
+   "trinv": null,
+   "limUp": null,
+   "limDown": null,
+   "flow": null,
+   "idx": {
+    "上证": {
+     "pct": -0.12,
+     "amt": 4077.0
+    },
+    "深成": {
+     "pct": 0.16,
+     "amt": 4876.6
+    }
+   },
+   "src": "腾讯分时",
+   "vol": null
   }
  ]
 }
